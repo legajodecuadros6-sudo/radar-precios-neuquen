@@ -23,20 +23,21 @@
 - **GHA-SUPERVISOR-SYNC-005** · COMPLETADO · Antigravity / Gemini · 2026-11-26 — Supervisor nativo GHA + Telegram, La Anónima desbloqueada en nube, runs #31/#32 SUCCESS, despliegue validado.
 - **AUDIT-ARCH-GAMMA-001** · COMPLETADO · Codex / GPT-6 · 2026-11-27 — Auditoría Supabase/JSON, corrección de diapositivas Gamma.
 - **AUDITORÍA INTEGRAL** · COMPLETADA · Antigravity / OpenCode · 2026-11-28 — Auditoría conforme al PROMPT MAESTRO; documentación en `docs/`; solo lectura.
-- **FIX-INCOMPLETE-SYNC-001** · IMPLEMENTADO (sin commit/push) · Antigravity / DeepSeek V4.1 Flash Free · 2026-11-28 — Corrección de actualizaciones incompletas: semántica de resultado del sync, parser de presentaciones, reconciliación EAN, Coto sin topes, Telegram y UI por cadena. Python 60/60, Node 35/35, build OK.
+- **FIX-INCOMPLETE-SYNC-001** · COMPLETADO · Antigravity / DeepSeek V4.1 Flash Free · 2026-11-28 — Corrección de actualizaciones incompletas: semántica de resultado del sync, parser de presentaciones, reconciliación EAN, Coto sin topes, Telegram y UI por cadena. Python 60/60, Node 35/35, build OK. Commit `37f6489`, push a `origin/main` y deploy Vercel `dpl_4ENumVGHWNn3HawwAKHmQwL7NLCU` (READY).
 
 ---
 
 ## Pendientes (orden del roadmap)
 
-- [~] **Etapa 2 — Corregir causas de actualizaciones incompletas** (código listo, **sin commit/push/deploy**).
+- [~] **Etapa 2 — Corregir causas de actualizaciones incompletas** (código commiteado, pusheado y desplegado; falta verificar el primer run con el fix).
   - [x] `report_sync_outcome()` ya no oculta fuentes caídas ni cadenas sin precios vigentes (exit 1) y distingue `partial` (exit 2).
   - [x] Paso final del workflow con `steps.sync.outcome != 'success'`; se conserva el commit de datos.
   - [x] Telegram distingue completa / incompleta / con error o sin precios vigentes.
   - [x] `CoveragePanel` muestra estado por cadena (vencida, caída, incompleta, avisos).
   - [x] Recuperación de SKUs descartados: `parse_size` + `reconcile_products` + `warnings`.
   - [x] Coto: `pages=20`, sin recortes en `aceite`/`leche`.
-  - [ ] Commit + push autorizados y verificación del primer run real en GHA.
+  - [x] Commit + push autorizados (`37f6489`) y deploy a producción autorizado y verificado.
+  - [ ] Verificación del primer run real en GHA con el código corregido (cron 29-11 11:00 UTC o `workflow_dispatch`).
 - [ ] **Etapa 3 — Recuperar La Anónima y Yaguar** (proxy residencial/runner self-hosted; 403 en nube).
 - [ ] **Etapa 4 — Decisión Supabase** (reactivar escritura o retirar código residual). Usuario (D20 pendiente).
 - [ ] **Etapa 5 — Reforzar GHA como supervisor interno** (reintentos controlados, clasificación por fuente, protección de precios anteriores).
@@ -46,8 +47,9 @@
 - [ ] **Etapa 9 — Arquitectura modular progresiva**.
 - [ ] **Etapa 10 — Histórico fuera del bundle / fetch lazy** (bundle 12,5 MB, live-prices 13,6 MB).
 - [ ] **Etapas 11-14 — Data Science, ML y plataforma de inteligencia** (solo cuando esté justificado).
-- [x] **Sincronizar origin/main con el local** — fast-forward `39e7a25..94878f0` (28-11). Resta pushear las correcciones.
-- [ ] **Commit + push de FIX-INCOMPLETE-SYNC-001** y verificación del primer run real en GHA (requiere autorización).
+- [x] **Sincronizar origin/main con el local** — fast-forward `39e7a25..94878f0` (28-11).
+- [x] **Commit + push** de FIX-INCOMPLETE-SYNC-001 (`37f6489`) y **deploy** en Vercel (ambos autorizados).
+- [ ] **Verificación del primer run real en GHA** con el código corregido.
 
 ---
 
@@ -55,7 +57,7 @@
 
 - [x] **Auditoría integral** (PROMPT MAESTRO, 20 secciones): arquitectura, inventario, causa raíz, hallazgos H1–H10, estado por supermercado, Data Science, arquitectura modular, tecnologías, hoja de ruta.
 - [x] **Documentación de auditoría en `docs/`:** AUDIT_REPORT.md, PROJECT_STRUCTURE.md, ARCHITECTURE.md, DATA_PIPELINE.md, DATA_DICTIONARY.md, TECH_STACK.md, ROADMAP.md.
-- [x] **Correcciones de actualizaciones incompletas** (código en working tree): semántica de resultado, parser de presentaciones, reconciliación EAN, Coto `pages=20`, Telegram y UI por cadena.
+- [x] **Correcciones de actualizaciones incompletas** (commit `37f6489`, en remoto y producción): semántica de resultado, parser de presentaciones, reconciliación EAN, Coto `pages=20`, Telegram y UI por cadena.
 - [x] **Pruebas:** Python 60/60 OK; Node 35/35 pass; `tsc --noEmit` OK; `npm run build` OK.
 - [x] **Sondas reales:** Carrefour 8→1 rechazos; Coto `aceite` 37→4; sin topes de página en `aceite`/`leche`.
 - [x] **Memoria actualizada:** HANDOFF, CURRENT_STATE, TASKS, DECISIONS, LEARNINGS; HANDOFF previo archivado en `agent_memory/history/2026-11-28_1954_Antigravity_OpenCode_AUDITORIA.md`.
@@ -65,9 +67,8 @@
 ## Próximo paso recomendado (para el siguiente agente)
 
 1. Leer `agent_memory/HANDOFF.md`, `CURRENT_STATE.md`, `TASKS.md`, `DECISIONS.md` (D24) y `docs/AUDIT_REPORT.md`.
-2. Con autorización del usuario: commit de los 6 archivos de código/pruebas + memoria, push a `origin/main` y deploy a Vercel.
-3. Verificar el primer run del workflow: debe fallar mientras La Anónima/Yaguar sigan en 403, y el resumen/Telegram deben mostrar `error` y las cadenas sin precios vigentes.
-4. Abordar la etapa 3 (proxy residencial/runner self-hosted) para recuperar esas dos fuentes.
+2. Verificar el primer run del workflow con el código corregido (cron 29-11 11:00 UTC o `workflow_dispatch`): debe fallar mientras La Anónima/Yaguar sigan en 403, y el resumen/Telegram deben mostrar `error` y las cadenas sin precios vigentes.
+3. Abordar la etapa 3 (proxy residencial/runner self-hosted) para recuperar esas dos fuentes.
 
 ## Restricciones que debe respetar el siguiente agente (PROMPT MAESTRO §27-48)
 
@@ -83,8 +84,8 @@
 - No realizar despliegues en producción sin autorización.
 - No realizar commits ni push sin autorización.
 - No exponer tokens, contraseñas ni claves privadas.
-- Solo lectura permitida; escritura autorizada únicamente en documentación de auditoría y archivos de memoria.
+- La sesión FIX-INCOMPLETE-SYNC-001 tuvo autorización explícita para modificar código/CI y para commit, push y deploy; las restricciones anteriores de solo lectura quedan superadas solo para esa tarea.
 
 ## Confirmación
 
-✅ **No se modificó código, datos, workflows, Supabase ni producción en esta sesión.** Toda la escritura se limitó a documentación de auditoría en `docs/` y archivos de memoria en `agent_memory/` (sin commit ni push, pendientes de autorización).
+✅ FIX-INCOMPLETE-SYNC-001: se modificaron código, tests y workflow con autorización explícita; commit `37f6489` pusheado a `origin/main` y deploy Vercel verificado. No se modificaron precios, EAN, fechas, históricos, Supabase, n8n ni Render.

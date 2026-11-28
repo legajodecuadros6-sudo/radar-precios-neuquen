@@ -7,7 +7,7 @@
 - **Agente/herramienta:** Antigravity (OpenCode)
 - **Modelo realmente utilizado:** DeepSeek V4.1 Flash Free (proveedor `opencode`)
 - **Fecha y hora:** 2026-11-28T19:54:13-03:00 (ART) / 2026-11-28T22:54:13Z
-- **ID:** FIX-INCOMPLETE-SYNC-001 · **Estado:** correcciones implementadas y verificadas; **sin commit, sin push, sin deploy** (pendiente de autorización).
+- **ID:** FIX-INCOMPLETE-SYNC-001 · **Estado:** COMPLETADO — correcciones verificadas, **commiteadas** (`37f6489`), **pusheadas** a `origin/main` y **desplegadas** en producción con autorización explícita del usuario (2026-11-28).
 - **Objetivo recibido:** “Corrección de errores: Solucionar las actualizaciones incompletas.”
 - **Repositorio/rama:** `/home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios`, `main`
 - **HEAD local:** `94878f0 chore(prices): actualizar consultas verificadas e historial` (fast-forward a `origin/main`; antes `39e7a25`)
@@ -22,7 +22,7 @@ El sync real del 28-11 (18:38Z) terminó con **La Anónima y Yaguar en HTTP 403*
 4. Telegram contaba `partial` como cadena sana y anunciaba “Sincronización Exitosa”.
 5. La UI no distinguía por cadena entre vencida, caída o incompleta.
 
-## Correcciones aplicadas (working tree, sin commit)
+## Correcciones aplicadas (commit `37f6489`, ya en remoto y producción)
 
 ### 1. Semántica de resultado del sync — `scripts/scrapers/sync_verified_prices.py`
 - `report_sync_outcome()` ahora evalúa lo que la app puede mostrar:
@@ -71,30 +71,32 @@ El sync real del 28-11 (18:38Z) terminó con **La Anónima y Yaguar en HTTP 403*
 
 - Catálogo local = `origin/main`: **12.872 productos / 13.912 observaciones**, `last_attempt 2026-11-28T18:38:34Z`.
 - Fuentes: Coope ok (797) · Makro ok (36) · Coto partial (7.211; 82 avisos, se corrigen con este cambio) · ChangoMás partial (189) · Vital partial (92) · Jumbo partial (338) · Carrefour partial (465) · **La Anónima error 403** (último éxito 27-11) · **Yaguar error 403** (último éxito 26-11).
-- Sin commit/push: las correcciones **no están en producción** todavía. Vercel sigue sirviendo el código anterior.
+- Commit local y remoto: `37f6489 fix(sync): no informar éxito con fuentes caídas o sin precios vigentes`. `git ls-remote origin refs/heads/main` confirma el mismo SHA.
+- Deploy manual a Vercel: `dpl_4ENumVGHWNn3HawwAKHmQwL7NLCU`, estado **READY**, URL producción `https://radar-precios-neuquen.vercel.app`.
+- Verificación pública (HTTP 200): `/data/live-prices.json` con 12.872 productos / 13.912 observaciones y `last_attempt 2026-11-28T18:38:34Z`; bundle `/assets/index-CWBzncdk.js` contiene los textos nuevos (“Sin precios vigentes”, “Último éxito de la fuente”, avisos).
+- Último run de Actions consultado: `46176938141` (18:38Z, **success**, ejecutado con el código anterior). El workflow solo dispara por cron (`0 11 * * *`) o `workflow_dispatch`, por lo que el push **no** generó run nuevo.
 
 ## Pendiente / bloqueado
 
-1. **Autorización del usuario** para commit + push a `origin/main` (sin token GitHub en el entorno; ver abajo).
-2. **Autorización** para deploy en producción (Vercel).
-3. **La Anónima / Yaguar 403**: no se resuelve con código; requiere proxy residencial argentino o runner self-hosted (H3). Hasta entonces el workflow fallará con razón y Telegram lo informará.
-4. H2 (Coto con descuentos legacy ocultos por `priceIsUsable`): 64 observaciones históricas; el colector actual ya no emite descuentos. Sin acción.
-5. Supabase estancado (D20/D24 pendiente), n8n sin despublicar, bundle histórico.
+1. **Primera ejecución con el fix**: cron del 29-11 a las 11:00 UTC (08:00 ART) o `workflow_dispatch` manual. Debe quedar **rojo** con error por La Anónima/Yaguar 403 y el resumen debe mostrar `sync_status=error`. No se disparó automáticamente con el push.
+2. **La Anónima / Yaguar 403**: no se resuelve con código; requiere proxy residencial argentino o runner self-hosted (H3). Hasta entonces el workflow fallará con razón y Telegram lo informará.
+3. H2 (Coto con descuentos legacy ocultos por `priceIsUsable`): 64 observaciones históricas; el colector actual ya no emite descuentos. Sin acción.
+4. Supabase estancado (D20/D24 pendiente), n8n sin despublicar, bundle histórico.
 
 ## Credenciales (presencia, sin exponer valores)
 
 - `git remote`: `https://github.com/legajodecuadros6-sudo/radar-precios-neuquen.git`
-- `gh` no instalado; `GITHUB_TOKEN` ausente en el entorno; existe `~/.config/gh/hosts.yml`.
-- `VERCEL_TOKEN` ausente como variable; hay credenciales locales de Vercel en el perfil.
+- `gh` no instalado en `PATH`, pero existe un binario local en `/home/rodrigo/Escritorio/proyecto chat gpt curso IA /.tools/gh` configurado como helper de credenciales de Git en `~/.gitconfig`. Permitió push y consulta de runs sin exponer el token.
+- `GITHUB_TOKEN` / `VERCEL_TOKEN` ausentes como variables. Vercel CLI 65.12.0 autenticada desde `/home/rodrigo/.local/share/com.vercel.cli/auth.json` (usuario `legajodecuadros6-sudo`). No se imprimieron valores.
 
 ## Próximo paso exacto
 
-Pedir autorización para: (a) commit de los 6 archivos de código/pruebas + memoria; (b) push a `origin/main`; (c) deploy a producción. Tras el push, el próximo cron (11:00 UTC) aplicará las correcciones y el run quedará **rojo** mientras La Anónima/Yaguar sigan en 403 (comportamiento buscado: visibilidad real).
+Verificar el primer run con el código corregido (cron 29-11 11:00 UTC o `workflow_dispatch`): el resumen debe mostrar `sync_status=error` por La Anónima/Yaguar, el workflow debe fallar y Telegram debe anunciar “Atención: 2 cadena(s) con error”. Después, abordar la etapa 3 (proxy residencial/runner self-hosted) para recuperar esas dos fuentes.
 
 ## Restricciones respetadas
 
 - No se modificaron precios, EAN, fechas ni históricos.
 - No se borraron productos ni sucursales.
-- No se tocó Supabase, n8n, Render ni Vercel.
+- No se tocó Supabase, n8n ni Render. Vercel solo se tocó para el deploy autorizado.
 - No se ejecutó el sync real ni se alteró el catálogo.
-- Sin commit, push ni deploy.
+- Commit, push y deploy ejecutados **solo tras autorización explícita**.

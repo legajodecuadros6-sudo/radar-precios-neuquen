@@ -2,13 +2,13 @@
 
 **Última actualización:** 2026-11-28T19:54:13-03:00 · **Verificado por:** Antigravity (OpenCode, DeepSeek V4.1 Flash Free)
 **Repositorio:** `/home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios` · **Rama:** `main`
-**HEAD local:** `94878f0 chore(prices): actualizar consultas verificadas e historial` (sincronizado con `origin/main`)
-**Producción:** https://radar-precios-neuquen.vercel.app — sirve el código **anterior** a las correcciones de esta sesión (sin push ni deploy).
-**Regla:** solo se documenta lo verificable contra código/datos/tests. Sin commit, push ni deploy sin autorización.
+**HEAD local:** `37f6489 fix(sync): no informar éxito con fuentes caídas o sin precios vigentes` (= `origin/main`)
+**Producción:** https://radar-precios-neuquen.vercel.app — deploy `dpl_4ENumVGHWNn3HawwAKHmQwL7NLCU` **READY** con las correcciones; verificado HTTP 200 en `/data/live-prices.json` y en el bundle JS.
+**Regla:** solo se documenta lo verificable contra código/datos/tests. Commit, push y deploy ejecutados con autorización explícita del usuario.
 
 ---
 
-## Correcciones de esta sesión (FIX-INCOMPLETE-SYNC-001, sin commit)
+## Correcciones de esta sesión (FIX-INCOMPLETE-SYNC-001, commit `37f6489`)
 
 1. **El resultado del sync refleja la realidad.** `report_sync_outcome()` devuelve:
    - `1` si no hay precios nuevos, alguna fuente falló o alguna cadena quedó **sin precios vigentes** (72 h; Makro 168 h).
@@ -58,10 +58,9 @@ Supabase: lectura opcional; sin escritura desde GHA
 
 ## Pendiente inmediato
 
-1. Autorización para **commit + push** de las correcciones.
-2. Autorización para **deploy** en producción.
-3. Tras el push, el próximo cron aplicará las correcciones; el run quedará rojo mientras La Anónima/Yaguar sigan en 403 (visibilidad buscada).
+1. **Primera ejecución con el fix**: cron del 29-11 11:00 UTC (o `workflow_dispatch`). El push no disparó run nuevo; el último (`46176938141`, 18:38Z) aún usó el código anterior. El run corregido debe quedar rojo por La Anónima/Yaguar 403 (visibilidad buscada).
+2. Etapa 3: proxy residencial argentino o runner self-hosted para recuperar La Anónima y Yaguar.
 
 ## Confirmación
 
-✅ No se modificaron precios, EAN, fechas ni históricos. No se tocó Supabase, n8n, Render ni Vercel. Sin commit, push ni deploy.
+✅ No se modificaron precios, EAN, fechas ni históricos. No se tocó Supabase, n8n ni Render. Vercel solo se tocó para el deploy autorizado. Commit `37f6489` pusheado a `origin/main` y desplegado en producción.
