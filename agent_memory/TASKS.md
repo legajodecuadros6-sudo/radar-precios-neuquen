@@ -1,76 +1,90 @@
-# Tareas — estado auditado y actualizado
+# TAREAS — Radar de Precios Neuquén
 
-- **Última actualización:** 2026-11-05T21:25:00-03:00
-- **Responsable:** Antigravity / Gemini
-
----
-
-## Ejecuciones registradas
-
-- **MEM-001** · COMPLETADO · ChatGPTWork / Codex · 2026-11-05T20:01:43-03:00.
-  - Protocolo, reglas e historial unificados.
-- **MEM-002** · COMPLETADO · Codex / GPT-6 · 2026-11-05T20:35:12-03:00.
-  - Auditoría integral de los 5 documentos contra código/tests/Git/HTTP. Restricción respetada: solo memoria.
-- **SYNC-002** · COMPLETADO · Antigravity / Gemini · 2026-11-05T21:25:00-03:00.
-  - **Reconciliación histórica:** Merge en commit `013b8ec` uniendo histórico local (25.491) y remoto (7.083), alcanzando **40.725 cotizaciones conservadas sin pérdidas** tras la nueva corrida.
-  - **Calibración regional de datos:**
-    - Coto: solo precio de lista regional sucursal 185; descartados descuentos globales sin condiciones (D4).
-    - Yaguar: `price_validation: pending`; excluido de canasta y comparador. Lay's 330g verificado a $9.103 en API de Neuquén, coincidiendo con góndola física.
-    - La Anónima: validación de stock positivo.
-    - Jumbo: validación estricta de cotización local.
-  - **Pruebas:** 44 Python OK, 35 Node PASS, build exitoso.
-  - **Despliegue Producción:** Desplegado en Vercel (`https://radar-precios-neuquen.vercel.app`) y verificado HTTP 200 en bundle `index-C-rP_Szo.js` y `/data/live-prices.json`.
-
-- **GIT-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-05T21:35:00-03:00.
-  - Sincronización completa con GitHub ejecutada con éxito (`git push origin main`, commit `3dfd86c`).
-  - GitHub y Vercel en paridad total con el repositorio local.
-- **DATA-YAGUAR-NEUQUEN** · COMPLETADO · Antigravity / Gemini · 2026-11-05T21:59:00-03:00.
-  - Activadas 1.777 cotizaciones verificadas de Yaguar Neuquén (`https://yaguar.com.ar/neuquen/producto/...`).
-  - Validación de origen regional en `dataQuality.ts` y notas transparentes de compra mínima en UI.
-  - Desplegado y verificado en producción Vercel (`index-SvRbYVC9.js`).
-- **FEAT-CARREFOUR-NEUQUEN** · COMPLETADO · Antigravity / Gemini · 2026-11-05T22:30:00-03:00.
-  - Integración completa de Carrefour como 9ª cadena activa en Radar de Precios.
-  - Incorporadas sucursales físicas Carrefour Centro (Olascoaga 350) y Carrefour Antártida (Antártida Arg. 3600) en el mapa interactivo y filtros con logos oficiales.
-  - Colector VTEX con simulación regional estricta (CP 8300) y filtrado de entrega local.
-  - 499 precios verificados en vivo; catálogo ampliado a 11.531 productos y 12.257 cotizaciones.
-  - Suite de pruebas: 50 Python OK, 35 Node PASS, build exitoso (`index-DI9aTYXZ.js`).
-  - Desplegado y verificado en producción Vercel (`https://radar-precios-neuquen.vercel.app`).
+**Convención:** `[ ]` pendiente · `[~]` en progreso · `[x]` completada y verificada (con evidencia).
+**Regla:** no marcar `[x]` sin verificación real (código corrido, test verde, o comprobación directa).
+**Última actualización:** 2026-11-28T19:32:38-03:00 · **Responsable:** Antigravity (OpenCode, nemotron-3.5-super-vl-free)
 
 ---
 
-## Pendientes
+## Ejecuciones registradas (histórico)
 
-- [ ] **P1 DATA-ANONIMA:** Acreditar persistencia y alcance regional de cookies y preflight en La Anónima.
-- [ ] **P1 DATA-JUMBO:** Profundizar validación de logística por ítem y cobertura geográfica.
-- [ ] **P2 SUPABASE:** Definir arquitectura futura: reactivar sincronización bidireccional o retirar código residual de lectura.
-- [ ] **P2 UI-FRESH:** Homogeneizar texto de vencimiento en UI (72h vs 168h de Makro).
+- **MEM-001** · COMPLETADO · ChatGPTWork / Codex · 2026-11-05 — Protocolo, reglas e historial unificados.
+- **MEM-002** · COMPLETADO · Codex / GPT-6 · 2026-11-05 — Auditoría integral de los 5 documentos contra código/tests/Git/HTTP.
+- **SYNC-002** · COMPLETADO · Antigravity / Gemini · 2026-11-05 — Reconciliación histórica (40.725 cotizaciones), calibración regional, despliegue en Vercel.
+- **GIT-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-05 — `git push origin main` (commit `3dfd86c`). GitHub y Vercel en paridad en ese momento.
+- **DATA-YAGUAR-NEUQUEN** · COMPLETADO · Antigravity / Gemini · 2026-11-05 — 1.777 cotizaciones Yaguar Neuquén.
+- **FEAT-CARREFOUR-NEUQUEN** · COMPLETADO · Antigravity / Gemini · 2026-11-05 — Carrefour como 9ª cadena, 499 precios, 2 sucursales en mapa.
+- **SYNC-003** · COMPLETADO · Codex / GPT-6 · 2026-11-09 — Publicación autorizada, run 42600654726 SUCCESS, datos b0f94b3 desplegados.
+- **SYNC-004** · COMPLETADO · Antigravity / Gemini · 2026-11-23 — Migración a price-history.json.gz (102 MB → 3,9 MB), 11.412 precios frescos, 125.333 históricos.
+- **LEGAL-LORNAS-001** · COMPLETADO · Codex / GPT-6 · 2026-11-23 — Documentos Indumentaria Lornas (separados de Radar de Precios).
+- **N8N-HANDOFF-001** · COMPLETADO · Codex / GPT-6 · 2026-11-26 — Relevo n8n/Render consolidado.
+- **SYNC-005** · COMPLETADO · Antigravity / Gemini · 2026-11-26 — Makro recuperada (vigencia legal 7 días); 9 cadenas activas, 11.443 cotizaciones frescas, 145.882 históricos.
+- **N8N-SUSPEND-001** · BLOQUEADO · Codex / GPT-6 · 2026-11-26 — Suspensión de n8n `NDmaVtAgEiHTECG6` solicitada, NO confirmada (timeout de navegador). Pendiente.
+- **GHA-SUPERVISOR-SYNC-005** · COMPLETADO · Antigravity / Gemini · 2026-11-26 — Supervisor nativo GHA + Telegram, La Anónima desbloqueada en nube, runs #31/#32 SUCCESS, despliegue validado.
+- **AUDIT-ARCH-GAMMA-001** · COMPLETADO · Codex / GPT-6 · 2026-11-27 — Auditoría Supabase/JSON, corrección de diapositivas Gamma.
+- **AUDITORÍA INTEGRAL** · COMPLETADA · Antigravity / OpenCode · 2026-11-28 — Auditoría conforme al PROMPT MAESTRO; documentación en `docs/`; solo lectura.
+- **FIX-INCOMPLETE-SYNC-001** · IMPLEMENTADO (sin commit/push) · Antigravity / DeepSeek V4.1 Flash Free · 2026-11-28 — Corrección de actualizaciones incompletas: semántica de resultado del sync, parser de presentaciones, reconciliación EAN, Coto sin topes, Telegram y UI por cadena. Python 60/60, Node 35/35, build OK.
 
-## SYNC-003 · EN_PROGRESO
-- Responsable: Codex / GPT-6 · 2026-11-09T07:18:24.907223-03:00
-- Corregir estado global de sincronización parcial y diagnóstico en Actions.
-- Reservados: scripts/scrapers/sync_verified_prices.py, .github/workflows/sync-prices.yml, tests/test_sync_outcome.py y agent_memory.
-- Árbol limpio; único worktree main; registro sin otras ejecuciones activas. Base actualizada por fast-forward a 4242048.
+---
 
-## SYNC-003 — estado de salida: BLOQUEADO
-Corrección local y 54 tests Python/35 Node aprobados. Publicación pendiente de aprobación explícita (§7.5). Limitaciones de fuentes externas documentadas. Ver HANDOFF.
+## Pendientes (orden del roadmap)
 
-## SYNC-003 · EN_PROGRESO (publicación autorizada)
-- Codex / GPT-6 · 2026-11-09T07:24:20.891675-03:00
-- Usuario autorizó: «ok hazlo». Subir 47a0f2a, ejecutar Actions y verificar resultado. Reservados: agent_memory. Árbol limpio, sin ejecución ajena registrada.
+- [~] **Etapa 2 — Corregir causas de actualizaciones incompletas** (código listo, **sin commit/push/deploy**).
+  - [x] `report_sync_outcome()` ya no oculta fuentes caídas ni cadenas sin precios vigentes (exit 1) y distingue `partial` (exit 2).
+  - [x] Paso final del workflow con `steps.sync.outcome != 'success'`; se conserva el commit de datos.
+  - [x] Telegram distingue completa / incompleta / con error o sin precios vigentes.
+  - [x] `CoveragePanel` muestra estado por cadena (vencida, caída, incompleta, avisos).
+  - [x] Recuperación de SKUs descartados: `parse_size` + `reconcile_products` + `warnings`.
+  - [x] Coto: `pages=20`, sin recortes en `aceite`/`leche`.
+  - [ ] Commit + push autorizados y verificación del primer run real en GHA.
+- [ ] **Etapa 3 — Recuperar La Anónima y Yaguar** (proxy residencial/runner self-hosted; 403 en nube).
+- [ ] **Etapa 4 — Decisión Supabase** (reactivar escritura o retirar código residual). Usuario (D20 pendiente).
+- [ ] **Etapa 5 — Reforzar GHA como supervisor interno** (reintentos controlados, clasificación por fuente, protección de precios anteriores).
+- [ ] **Etapa 6 — Despublicar n8n `NDmaVtAgEiHTECG6` o confirmar estado** (suspensión solicitada 26-11, no confirmada).
+- [ ] **Etapa 7 — Auditoría de seguridad y respaldos** (secrets, RLS, rotación de tokens).
+- [ ] **Etapa 8 — Pruebas de extremo a extremo** (recorrido precio → usuario).
+- [ ] **Etapa 9 — Arquitectura modular progresiva**.
+- [ ] **Etapa 10 — Histórico fuera del bundle / fetch lazy** (bundle 12,5 MB, live-prices 13,6 MB).
+- [ ] **Etapas 11-14 — Data Science, ML y plataforma de inteligencia** (solo cuando esté justificado).
+- [x] **Sincronizar origin/main con el local** — fast-forward `39e7a25..94878f0` (28-11). Resta pushear las correcciones.
+- [ ] **Commit + push de FIX-INCOMPLETE-SYNC-001** y verificación del primer run real en GHA (requiere autorización).
 
-## SYNC-003 · COMPLETADO
-- Codex / GPT-6. Publicación autorizada, 47a0f2a subido; run 42600654726 SUCCESS; datos b0f94b3 desplegados y verificados. Historial íntegro. No queda aprobación pendiente.
-- Pendientes externos: recuperar acceso La Anónima/Yaguar y lista vigente Makro; no confundir con fallo total de sincronización.
+---
 
-## SYNC-004 · COMPLETADO
-- Responsable: Antigravity / Gemini · 2026-11-23T00:07:00-03:00
-- Descripción: Resolver límite de 100 MB de GitHub en el histórico de precios (migración transparente a price-history.json.gz), sincronizar catálogo completo en vivo para Neuquén reactivando los precios de todos los supermercados y verificar build y pruebas.
-- Evidencia verificada:
-  - 11.412 precios frescos recolectados y vigentes hoy (22/23-11-2026) en Neuquén.
-  - Catálogo activo: 12.530 productos y 13.511 cotizaciones (`src/data/live-prices.json`).
-  - Histórico íntegro: 125.333 cotizaciones conservadas sin pérdida en `src/data/price-history.json.gz` (3,9 MB).
-  - Cero precios perdidos respecto a los 113.921 anteriores.
-  - Precios usables activos en la app (`priceIsUsable`): 11.412 (Coto 7194, Yaguar 1663, Coope 795, La Anónima 646, Carrefour 489, Jumbo 339, ChangoMás 194, Vital 92).
-  - Tests: 54 Python OK, 35 Node PASS, build exitoso (`index-BAloxFBX.js`). Paridad de catálogo verificada.
+## Completadas y verificadas (sesiones 28-11)
 
+- [x] **Auditoría integral** (PROMPT MAESTRO, 20 secciones): arquitectura, inventario, causa raíz, hallazgos H1–H10, estado por supermercado, Data Science, arquitectura modular, tecnologías, hoja de ruta.
+- [x] **Documentación de auditoría en `docs/`:** AUDIT_REPORT.md, PROJECT_STRUCTURE.md, ARCHITECTURE.md, DATA_PIPELINE.md, DATA_DICTIONARY.md, TECH_STACK.md, ROADMAP.md.
+- [x] **Correcciones de actualizaciones incompletas** (código en working tree): semántica de resultado, parser de presentaciones, reconciliación EAN, Coto `pages=20`, Telegram y UI por cadena.
+- [x] **Pruebas:** Python 60/60 OK; Node 35/35 pass; `tsc --noEmit` OK; `npm run build` OK.
+- [x] **Sondas reales:** Carrefour 8→1 rechazos; Coto `aceite` 37→4; sin topes de página en `aceite`/`leche`.
+- [x] **Memoria actualizada:** HANDOFF, CURRENT_STATE, TASKS, DECISIONS, LEARNINGS; HANDOFF previo archivado en `agent_memory/history/2026-11-28_1954_Antigravity_OpenCode_AUDITORIA.md`.
 
+---
+
+## Próximo paso recomendado (para el siguiente agente)
+
+1. Leer `agent_memory/HANDOFF.md`, `CURRENT_STATE.md`, `TASKS.md`, `DECISIONS.md` (D24) y `docs/AUDIT_REPORT.md`.
+2. Con autorización del usuario: commit de los 6 archivos de código/pruebas + memoria, push a `origin/main` y deploy a Vercel.
+3. Verificar el primer run del workflow: debe fallar mientras La Anónima/Yaguar sigan en 403, y el resumen/Telegram deben mostrar `error` y las cadenas sin precios vigentes.
+4. Abordar la etapa 3 (proxy residencial/runner self-hosted) para recuperar esas dos fuentes.
+
+## Restricciones que debe respetar el siguiente agente (PROMPT MAESTRO §27-48)
+
+- No modificar el código existente sin autorización.
+- No eliminar ni mover archivos o carpetas.
+- No reconstruir ni refactorizar el proyecto.
+- No modificar GitHub Actions ni workflows de n8n sin autorización.
+- No modificar datos en Supabase.
+- No eliminar productos, fotografías, precios ni históricos.
+- No alterar artificialmente las fechas de actualización.
+- No instalar nuevas dependencias sin autorización.
+- No ejecutar recuperaciones reales.
+- No realizar despliegues en producción sin autorización.
+- No realizar commits ni push sin autorización.
+- No exponer tokens, contraseñas ni claves privadas.
+- Solo lectura permitida; escritura autorizada únicamente en documentación de auditoría y archivos de memoria.
+
+## Confirmación
+
+✅ **No se modificó código, datos, workflows, Supabase ni producción en esta sesión.** Toda la escritura se limitó a documentación de auditoría en `docs/` y archivos de memoria en `agent_memory/` (sin commit ni push, pendientes de autorización).

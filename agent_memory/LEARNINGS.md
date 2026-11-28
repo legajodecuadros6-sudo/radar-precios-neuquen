@@ -48,3 +48,35 @@ Run 42600654726 obtuvo 9065 observaciones nuevas pese a HTTP 403 en La Anónima/
 - La compresión gzip reduce el tamaño del archivo un 96,2% (de 102 MB a 3,9 MB para 125.333 cotizaciones), permitiendo almacenar años de datos sin superar los límites de Git y sin necesidad de servicios externos.
 - Al ejecutar colectores localmente desde una IP residencial de Argentina, La Anónima (646 precios), Yaguar (1.663 precios) y Cooperativa Obrera (795 precios) responden con éxito HTTP 200 sin sufrir los 403 que a veces presentan los runners de nube en el exterior.
 
+
+## LEGAL-LORNAS-001
+- Vite copia subdirectorios con index.html desde public/ a dist/; Vercel sirve rutas con barra final sin router React adicional.
+- Prebuild regeneró branches.json y sources.json: se restauraron solo esos derivados propios antes de commitear los documentos. No hubo cambios en el workflow de precios.
+- El push a main disparó Git deployment. Durante BUILDING las rutas nuevas daban 404; tras READY, las tres páginas y CSS dieron HTTP 200 e igualdad byte a byte con fuente.
+- CUA: vista previa local expiró; la página pública abrió y se verificó visualmente con texto y navegación legibles.
+
+
+## N8N-SUSPEND-001 — Despublicar y verificar el resultado
+La ayuda oficial de n8n 2 indica menú desplegable de publicación → Unpublish para deshabilitar disparadores productivos; editar/guardar un borrador no los detiene. Fuente consultada: https://support.n8n.io/article/understanding-workflow-publishing-in-n-8-n-2-0 . En este intento no se pudo enviar esa acción; una pérdida de control o timeout no acredita suspensión. No inferir OOM de Render a partir de un fallo de transporte del navegador.
+
+## GHA-SUPERVISOR-SYNC-005 — Aprendizajes técnicos
+- **Makro:** El CMS/webmaster suele dejar la fecha del encabezado estático (`mlp-lista-precios__fecha`) desactualizada por semanas, pero renueva el texto legal vinculante en el pie de página (`valida ... del DD/MM/AAAA al DD/MM/AAAA`). Extraer la vigencia del footer previene falsos positivos de listas vencidas.
+- **Cloudflare en La Anónima vs Yaguar:** 
+  - La Anónima bloqueaba runners de GitHub por User-Agent y Client Hints anticuados. Al emular Chrome 131 en Windows con `Sec-Ch-Ua`, `Sec-Fetch-*` e idioma `es-AR`, pasó de 403 a 200 OK y 616 precios consultados directamente desde la nube.
+  - Yaguar tiene una regla geográfica estricta a nivel Cloudflare (geobloqueo por país fuera de `EZE`). Requiere proxy residencial argentino o self-hosted runner para desbloquearse en la nube; no obstante, el catálogo preserva sus cotizaciones locales sin sobrescritura dañina.
+- **Supervisor nativo en GitHub Actions:**
+  - El uso de un script Python nativo con `urllib.request` y secretos de GitHub (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) reemplaza por completo la necesidad de mantener instancias de n8n en Render (eliminando OOM de 512 MB y caídas por inactividad). Con `if: always()` garantiza aviso diario a Telegram sin costo ni infraestructura externa.
+
+
+
+## FIX-INCOMPLETE-SYNC-001 — Actualizaciones incompletas silenciosas (28-11-2026)
+- **`continue-on-error: true` + un clasificador que solo mira `new_prices == 0` convierten una fuente caída en “éxito”.** El run del 28-11 18:38Z subió datos con La Anónima y Yaguar en HTTP 403 y GitHub lo reportó verde. Un resultado `partial` debe tener código de salida propio (2) para ser visible en la UI de Actions.
+- **La vigencia hay que medirla con las mismas reglas que usa la app.** Contar `observations` sin filtrar `is_verified`, `is_demo`, `branch_id`, `price_validation` y `source_url` HTTPS sobreestima la cobertura: una cadena puede tener miles de filas y cero precios mostrables.
+- **`unidad/1` no es una presentación: es la ausencia de dato.** Tratar “presentación desconocida” como contradicción descartaba SKUs válidos (58 en Jumbo, 33 en Carrefour, 68 en Coto, 8 en ChangoMás, 1 en Vital). Solo dos presentaciones **conocidas y distintas** justifican rechazo.
+- **Abreviaturas locales rompen los parsers de tamaño.** Los nombres usan `grm`, `kgm`, `kgrs`, `grms`, `gramos`, `ltrs`, `lts`, `litros`, `cm3`; un regex que solo acepta `gr|kg|ml|l` deja la presentación en `unidad/1` y dispara falsas contradicciones. Un `parse_size()` único para todas las cadenas evita divergencias entre colectores.
+- **Los topes de página recortan en silencio.** Coto con 4×100 resultados marcaba 14 términos en el tope; con 20 páginas `aceite` llega a 837 y `leche` a 1.167 sin aviso. El tope debe ser un error explícito, no un límite mudo.
+- **Descartar un SKU por identidad no es un fallo de recolección.** Separar `warnings` (identidad) de `errors` (red/parseo) evita que el estado `partial` se vuelva ruido permanente y deja el semáforo para problemas accionables.
+- **Regresión de derivados:** `npm run build` regenera `src/data/branches.json`; hay que revertirlo (`git checkout -- src/data/branches.json`) antes de commitear para no mezclar datos derivados con el fix. `public/data/` y `dist/` están en `.gitignore`.
+
+## 2026-11-27T00:16:37.314878-03:00 — AUDIT-ARCH-GAMMA-001
+Para auditar el almacenamiento hay que distinguir esquema SQL, datos realmente presentes y ruta de ejecución. Generar sync_migration.sql no ejecuta ese SQL; sync_neuquen_prices.py es una ruta antigua y el workflow llama sync_verified_prices.py. Credenciales usadas solo en cabeceras del servicio original, nunca impresas ni guardadas en memoria. Auditoría de solo lectura de arquitectura: workflow vigente guarda src/data/live-prices.json, src/data/price-history.json.gz y src/data/sources.json mediante commit/push. No ejecuta SQL ni escribe Supabase. scripts/build-history.mjs copia catálogo a public/data/live-prices.json y genera public/history-summary.json; historyService.ts carga ese resumen. productService.ts obtiene primero el JSON estático y, si está configurado, consulta products, price_observations y supermarkets de Supabase para fusionarlos. La canasta se guarda en localStorage. Supabase REST configurado: products=7, supermarkets=15, price_observations=14, price_history=0; última updated_at de price_observations=2026-10-27T01:14:06.469018+00:00. No se ejecutó migración ni se modificaron tablas. Bundle público index-scbEOoFa.js incluye la configuración del mismo proyecto Supabase y carga catálogo/resumen estáticos. Código remoto f4aef4130790287d96092b8bdc217e9bc00aac52 (2026-11-27T01:44:54Z): workflow, productService, build-history e historyService idénticos al checkout local. Catálogo Vercel observado: 12.808 productos, 13.834 observaciones, last_attempt 2026-11-27T01:36:28.525472+00:00. Conteos totales no equivalen a precios utilizables/vigentes. Local: 12.806 productos, 13.831 observaciones y 182.069 históricos gzip. No confundir copia antigua del curso con checkout canónico.

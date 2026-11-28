@@ -1,60 +1,67 @@
-# Estado actual — auditado y verificado al 05-11-2026
+# CURRENT_STATE — Radar de Precios Neuquén (verificado 28-11-2026)
 
-- **Fecha de auditoría:** 2026-11-05T22:30:00-03:00 (2026-11-06T01:30:00Z)
-- **Agente / Modelo:** Antigravity / Gemini
-- **Rama:** `main`
-
----
-
-## Verificado localmente
-
-1. **Nueve cadenas implementadas y activas:**
-   - Cooperativa Obrera, ChangoMás, Makro, Vital, Yaguar, La Anónima, Coto, Jumbo y **Carrefour**.
-   - Vea y Diarco excluidos de cobertura pública por decisión de producto.
-2. **Volumen de datos verificado:**
-   - Catálogo activo (`src/data/live-prices.json`): **11.531 productos** y **12.257 cotizaciones**.
-   - Carrefour Neuquén: **499 cotizaciones verificadas** con stock y precio local en Neuquén (CP 8300).
-   - Histórico consolidado (`src/data/price-history.json`): **41.224 cotizaciones conservadas sin pérdida**.
-   - Resumen público (`public/history-summary.json`): 1.385.230 bytes.
-3. **Sucursales Físicas en el Mapa Interactivo:**
-   - Carrefour cuenta con dos hipermercados integrados con coordenadas exactas:
-     - `carrefour_centro`: Av. Coronel Olascoaga 350 (`lat: -38.95876, lng: -68.05837`).
-     - `carrefour_antartida`: Antártida Argentina 3600 (esq. Moritán, `lat: -38.94738, lng: -68.11002`).
-4. **Calibración regional de colectores:**
-   - **Carrefour:** API VTEX con simulación de lotes contra CP 8300 (`/api/checkout/pub/orderForms/simulation?RnbBehavior=0`). Solo admite `availability == 'available'` con SLA logístico en Neuquén (Drive 0053PUP o Envío a Domicilio).
-   - **Coto:** Utiliza únicamente precio de lista regional explícito de la sucursal 185 Neuquén.
-   - **Yaguar:** Catálogo oficial verificado de la sucursal Neuquén (Félix San Martín 1550). 1.777 cotizaciones activas.
-   - **Jumbo:** Validación estricta de `jumbo_quote_is_local()` (seller Jumbo, unidad 1, multiplicador 1, tax 0, sin priceTags).
-   - **ChangoMás:** Simulación local contra sucursal 3608 Perticone (CP 8300).
-5. **Suite de pruebas:**
-   - Python: **50 tests unitarios** aprobados (`python3 -m unittest discover -s tests -p 'test_*.py'`).
-   - Node: **35 tests** aprobados (`node --test tests/*.test.cjs`).
-   - TypeScript + Vite: `npm run build` sin errores de compilación ni de tipado (bundle cliente `index-DI9aTYXZ.js`).
+**Última actualización:** 2026-11-28T19:54:13-03:00 · **Verificado por:** Antigravity (OpenCode, DeepSeek V4.1 Flash Free)
+**Repositorio:** `/home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios` · **Rama:** `main`
+**HEAD local:** `94878f0 chore(prices): actualizar consultas verificadas e historial` (sincronizado con `origin/main`)
+**Producción:** https://radar-precios-neuquen.vercel.app — sirve el código **anterior** a las correcciones de esta sesión (sin push ni deploy).
+**Regla:** solo se documenta lo verificable contra código/datos/tests. Sin commit, push ni deploy sin autorización.
 
 ---
 
-## Estado de Producción en Vercel
+## Correcciones de esta sesión (FIX-INCOMPLETE-SYNC-001, sin commit)
 
-- **URL de producción:** `https://radar-precios-neuquen.vercel.app` (Alias oficial).
-- **Despliegue verificado en vivo:**
-   - `GET /` → **HTTP 200**, bundle `index-DI9aTYXZ.js`.
-   - `GET /data/live-prices.json` → **HTTP 200**, sirviendo 11.531 productos, 12.257 cotizaciones, 499 de Carrefour, y las 2 sucursales de Carrefour.
+1. **El resultado del sync refleja la realidad.** `report_sync_outcome()` devuelve:
+   - `1` si no hay precios nuevos, alguna fuente falló o alguna cadena quedó **sin precios vigentes** (72 h; Makro 168 h).
+   - `2` si se recolectaron precios pero alguna fuente tuvo fallos de recolección.
+   - `0` solo si todas las fuentes intentadas están completas y vigentes.
+   El paso final del workflow ahora usa `steps.sync.outcome != 'success'` y falla con mensaje claro. El commit de datos y la notificación se conservan (`continue-on-error: true`).
+2. **Se recuperan productos antes descartados.** `parse_size()` reconoce abreviaturas locales (`grm`, `kgm`, `gr`, `lts`, `cc`, etc.) y `reconcile_products()` acepta el precio cuando una presentación es desconocida (`unidad/1`), conservando la conocida. Solo rechaza contradicciones reales entre presentaciones conocidas. Los descartes de identidad pasan a `warnings`, no a `partial`.
+3. **Coto sin recortes de página.** `collect_coto(pages=20)` (antes 4). Sonda: `aceite` 837 y `leche` 1.167 resultados sin tope.
+4. **Telegram honesto.** Encabezado “Atención / incompleta / completa”, precios vigentes reales por cadena y `⛔ sin precios vigentes`.
+5. **UI por cadena.** `CoveragePanel` muestra vencida/caída/incompleta, último éxito y avisos de identidad.
 
-## Revisión 09-11-2026 — SYNC-003
-Base 4242048: 11771 productos, 12599 cotizaciones, 68482 históricos. El run 42502238342 guardó 9076 precios pero acabó failure por 3 fuentes degradadas (La Anónima/Yaguar HTTP 403, Makro lista fuera de vigencia). Corrección local distingue parcial de fallo total, con avisos visibles. Publicación y validación Actions pendientes de aprobación.
+## Qué funciona (verificado)
 
-## Estado verificado 2026-11-09T07:33:08.288434-03:00 — SYNC-003 publicado
-Run 42600654726 SUCCESS, commit de datos b0f94b3. Catálogo: 11785 productos/12629 cotizaciones; histórico: 77547 (+9065), cero pérdidas de los 68482 anteriores. Vercel success y catálogo HTTP 200 idéntico al snapshot. Fuentes La Anónima/Yaguar 403 y Makro fuera de vigencia continúan degradadas.
+- **Pipeline trazable** (`scripts/scrapers/sync_verified_prices.py`): 9 colectores; Vea/Diarco excluidos (D3); escritura atómica; histórico append-only gzip; merge que conserva lecturas previas.
+- **Catálogo (28-11 18:38Z):** 12.872 productos / 13.912 observaciones. Histórico en `price-history.json.gz` sin pérdidas.
+- **Fuentes del último sync:** Coope ok (797) · Makro ok (36) · Coto partial (7.211; 82 avisos) · ChangoMás partial (189; 8) · Vital partial (92; 1) · Jumbo partial (338; 58) · Carrefour partial (465; 33) · La Anónima **error 403** (último éxito 27-11 01:36Z) · Yaguar **error 403** (último éxito 26-11 23:07Z).
+- **Workflow GHA:** cron 11:00 UTC + `workflow_dispatch`; tests previos; build; verificación de paridad del catálogo; commit/push; Telegram con `if: always()`.
+- **Pruebas:** Python **60/60 OK**; Node **35/35 pass**; `tsc --noEmit` OK; `npm run build` OK (bundle 1,52 MB; catálogo fuera del bundle vía `public/data/`).
+- **Frontend:** `productService.ts` lee `/data/live-prices.json` y fusiona Supabase si está configurado; `historyService.ts` lee `/history-summary.json`; `priceIsUsable()` filtra 72 h/168 h.
 
-## Estado verificado 2026-11-23T00:07:00-03:00 — SYNC-004 completado
-- **Causa raíz diagnosticada:** `src/data/price-history.json` superó 101,8 MB el 12-11, provocando fallo de `git push` (GH001 > 100MB) en Actions durante 10 días y dejando la app sin precios utilizables (>72h).
-- **Solución implementada:** Migración transparente a `src/data/price-history.json.gz` (3,9 MB). Soporte nativo en Python (`sync_verified_prices.py`) y Node (`build-history.mjs`). `.gitignore` y workflow `.github/workflows/sync-prices.yml` actualizados.
-- **Sincronización completa ejecutada:**
-  - 11.412 precios frescos recolectados y vigentes hoy en Neuquén.
-  - Catálogo activo (`src/data/live-prices.json`): **12.530 productos** y **13.511 cotizaciones** (last_success 2026-11-23T02:51:03Z).
-  - Precios usables en la app (`priceIsUsable`): **11.412 cotizaciones activas**: Coto (7.194), Yaguar (1.663), Cooperativa Obrera (795), La Anónima (646), Carrefour (489), Jumbo (339), ChangoMás (194), Vital (92).
-  - Histórico acumulado: **125.333 cotizaciones conservadas sin pérdida**.
-  - Resumen público (`public/history-summary.json`): 5.364.920 bytes.
-- **Suite de pruebas:** 54 tests Python OK, 35 tests Node PASS, `npm run build` exitoso (`index-BAloxFBX.js`). Paridad de catálogo verificada.
-- **Pendiente de publicación:** Commit y push de la solución y los nuevos catálogos a GitHub para disparo de deploy en Vercel.
+## Qué sigue degradado o bloqueado
 
+- **La Anónima / Yaguar (H3):** HTTP 403 en runners de nube (geobloqueo/Cloudflare). No se corrige con código; requiere proxy residencial argentino o runner self-hosted. Mientras dure, el workflow fallará a propósito y Telegram lo mostrará.
+- **Coto:** los avisos de identidad bajan fuerte con el nuevo parser (sonda `aceite`: 37→4 rechazos), pero pueden persistir contradicciones reales del comercio (mismo EAN con distinta presentación). Se rechazan sin inventar datos.
+- **Descuentos legacy de Coto (H2):** 64 observaciones históricas con `current_price < regular_price` quedan fuera de la vista por `priceIsUsable`; el colector actual ya no emite descuentos. Sin acción.
+- **Supabase:** estancado (7 productos, 14 observaciones, histórico vacío, último `updated_at` 2026-10-27). GHA no escribe. Rol pendiente de decisión.
+- **n8n:** suspensión de `NDmaVtAgEiHTECG6` solicitada 26-11, no confirmada.
+- **Bundle/histórico:** `live-prices.json` ~13,6 MB; el build ya lo sirve fuera del bundle, pero el payload de datos sigue siendo grande.
+
+## Componentes principales
+
+```
+Fuentes: Coope API (local 124) · ChangoMás VTEX (3608) · Makro HTML (lista diaria) · Vital VTEX
+         Yaguar WooCommerce /neuquen/ · La Anónima HTML /buscar/ · Coto Constructor.io (suc 185)
+         Jumbo VTEX (Portal Patagonia) · Carrefour VTEX (Centro/Antártida)
+Pipeline: collect → validate → reconcile (EAN/presentación) → atomic writes → src/data/*
+          → prebuild (public/data, history-summary) → Vite → Vercel
+Frontend: productService (fetch catálogo) → priceIsUsable → UI (CoveragePanel con estado por cadena)
+Supabase: lectura opcional; sin escritura desde GHA
+```
+
+## Credenciales (presencia, sin valores)
+
+- `git remote`: `https://github.com/legajodecuadros6-sudo/radar-precios-neuquen.git`
+- `gh` no instalado; `GITHUB_TOKEN` ausente en el entorno; existe `~/.config/gh/hosts.yml`.
+- `VERCEL_TOKEN` ausente como variable; hay credenciales locales de Vercel en el perfil.
+
+## Pendiente inmediato
+
+1. Autorización para **commit + push** de las correcciones.
+2. Autorización para **deploy** en producción.
+3. Tras el push, el próximo cron aplicará las correcciones; el run quedará rojo mientras La Anónima/Yaguar sigan en 403 (visibilidad buscada).
+
+## Confirmación
+
+✅ No se modificaron precios, EAN, fechas ni históricos. No se tocó Supabase, n8n, Render ni Vercel. Sin commit, push ni deploy.

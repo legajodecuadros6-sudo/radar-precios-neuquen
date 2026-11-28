@@ -23,6 +23,17 @@ def format_date_arg(iso_str):
     except Exception:
         return iso_str[:19]
 
+def observation_is_usable(observation):
+    """Mismas condiciones mínimas que priceIsUsable del frontend."""
+    if not observation.get('is_verified') or observation.get('is_demo') or not observation.get('branch_id'):
+        return False
+    if observation.get('price_validation') == 'pending':
+        return False
+    price = observation.get('current_price')
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or price <= 0:
+        return False
+    return str(observation.get('source_url') or '').startswith('https://')
+
 def build_report():
     catalog_path = 'src/data/live-prices.json'
     if not os.path.exists(catalog_path):
@@ -43,10 +54,10 @@ def build_report():
     total_obs = len(observations)
     date_formatted = format_date_arg(stamp)
 
-    # Evaluar estado global
+    # Evaluar estado global contra lo que la app puede mostrar (72 h; Makro 7 días)
     degraded = []
-    healthy = []
-    
+    incomplete = []
+
     chain_names = {
         'coto': 'Coto',
         'yaguar': 'Yaguar Mayorista',
@@ -59,33 +70,62 @@ def build_report():
         'makro': 'Makro'
     }
 
+    # Cantidad de precios que la app todavía muestra como vigentes.
+    now = datetime.now(timezone.utc)
+    fresh = {}
+    for observation in observations:
+        if not observation_is_usable(observation):
+            continue
+        try:
+            observed = datetime.fromisoformat(str(observation.get('query_date')))
+        except (TypeError, ValueError):
+            continue
+        limit = (7 * 24 if observation.get('supermarket_id') == 'makro' else 72) * 3600
+        if 0 <= (now - observed).total_seconds() <= limit:
+            chain = observation.get('supermarket_id')
+            fresh[chain] = fresh.get(chain, 0) + 1
+
     lines_chains = []
 
     for key, name in chain_names.items():
         src = sources.get(key, {})
         status = src.get('status', 'pending')
         msg = src.get('message', '')
-        
+        fresh_count = fresh.get(key, 0)
+
         count_str = ""
         if ' precios consultados' in msg:
             count_str = f" ({msg.split(' precios')[0]} precios)"
 
         if status == 'ok':
-            lines_chains.append(f"• *{name}:* ✅ OK{count_str}")
-            healthy.append(name)
+            warn_count = len(src.get('warnings') or [])
+            detail = f" · {warn_count} aviso(s)" if warn_count else ""
+            lines_chains.append(f"• *{name}:* ✅ OK{count_str}{detail}")
         elif status == 'partial':
-            lines_chains.append(f"• *{name}:* 🟡 Parcial{count_str}")
-            healthy.append(name)
+            warn_count = len(src.get('errors') or [])
+            detail = f" · {warn_count} aviso(s)" if warn_count else ""
+            lines_chains.append(f"• *{name}:* 🟡 Parcial{count_str}{detail}")
+            incomplete.append(name)
         elif status == 'error':
-            lines_chains.append(f"• *{name}:* 🔴 Error: {src.get('message', 'Fallo')[:60]}")
+            lines_chains.append(f"• *{name}:* 🔴 Error: {(msg or 'Fallo')[:60]}")
             degraded.append(name)
         elif status == 'pending':
             lines_chains.append(f"• *{name}:* ⚪ Pendiente")
+            continue
 
-    if degraded:
-        status_header = f"⚠️ *Atención: {len(degraded)} cadena(s) degradada(s)*"
+        if fresh_count == 0:
+            lines_chains[-1] += " · ⛔ sin precios vigentes"
+            if name not in degraded:
+                degraded.append(name)
+
+    if degraded and incomplete:
+        status_header = f"⚠️ *Atención: {len(degraded)} cadena(s) con error o sin precios vigentes · {len(incomplete)} con avisos*"
+    elif degraded:
+        status_header = f"⚠️ *Atención: {len(degraded)} cadena(s) sin precios vigentes o con error*"
+    elif incomplete:
+        status_header = f"🟡 *Sincronización incompleta: {len(incomplete)} cadena(s) con avisos*"
     else:
-        status_header = "✅ *Sincronización Exitosa (Todas las cadenas activas)*"
+        status_header = "✅ *Sincronización completa (todas las cadenas con precios vigentes)*"
 
     run_url = os.environ.get('GITHUB_RUN_URL', '')
     url_footer = f"\n🔗 [Ver ejecución en GitHub Actions]({run_url})" if run_url else ""

@@ -67,6 +67,32 @@ def positive(value):
 def valid_ean(code):
     return code.isdigit() and len(code) in (8,12,13,14) and (sum(int(n)*(3 if i%2==0 else 1) for i,n in enumerate(reversed(code[:-1])))+int(code[-1]))%10==0
 
+def presentation_known(product):
+    """'unidad/1' significa que el nombre no declaró tamaño; no contradice a otra cadena."""
+    try:
+        quantity = float(product.get('net_content_number') or 1)
+    except (TypeError, ValueError):
+        return False
+    return not (product.get('unit_measure') == 'unidad' and quantity == 1)
+
+SIZE_PATTERN = re.compile(r'(\d+(?:[.,]\d+)?)\s*(kgms?|kgrs?|kgs?|grms?|gramos|grs?|g|ml|cc|cm3|ltrs?|lts?|litros?|l)\b')
+
+def parse_size(name):
+    """Presentación declarada en el nombre (incluye abreviaturas locales); None si es ambigua."""
+    matches = list(SIZE_PATTERN.finditer(name))
+    if len(matches) != 1:
+        return None
+    amount, raw = matches[0].groups()
+    amount = positive(amount.replace(',', '.'))
+    content = matches[0].group()
+    if raw.startswith('kg'):
+        return 'kg', amount, content
+    if raw.startswith('g'):
+        return 'kg', amount / 1000, content
+    if raw in ('ml', 'cc', 'cm3'):
+        return 'litro', amount / 1000, content
+    return 'litro', amount, content
+
 def category(name):
     name = normalize(name).strip()
     if name.startswith('cerveza') and re.search(r'sin alcohol|0[.,]0\s*%', name): return 'Bebidas'
@@ -700,17 +726,9 @@ def coto_record(item, store, branch, stamp):
     ean_val = str(data.get('product_main_ean') or '')
     ean_ok = bool(ean_val) and valid_ean(ean_val)
     pid = ('ean_'+ean_val) if ean_ok else ('coto_'+sku)
-    matches = list(re.finditer(r'(\d+(?:[.,]\d+)?)\s*(ltr?s?|l|ml|cc|cm3|kg|gr|grs|g)\b', norm))
-    unit, quantity, content = 'unidad', 1, 'Unidad / presentación indicada'
     is_pack = bool(re.search(r'\b(pack|combo|kit)\b|\b\d+\s*[xu]\b', norm))
-    if len(matches)==1 and not is_pack:
-        amount, raw = matches[0].groups()
-        amount = positive(amount.replace(',','.'))
-        is_weight = raw in ('kg','gr','grs','g')
-        unit = 'kg' if is_weight else 'litro'
-        quantity = amount/1000 if raw in ('gr','grs','g','ml','cc','cm3') else amount
-        content = matches[0].group()
     if is_pack: return None  # multipack: presentación total ambigua; mismo criterio que las demás fuentes
+    unit, quantity, content = parse_size(norm) or ('unidad', 1, 'Unidad / presentación indicada')
     brand = str(data.get('product_brand') or '').strip() or 'Según descripción'
     product = {'id':pid,'name':name.capitalize(),'brand':brand,'category':category(name),'image_url':str(data.get('image_url') or ''),'unit_measure':unit,'net_content_number':quantity,'net_content_str':content}
     if ean_ok: product['ean'] = ean_val
@@ -725,7 +743,7 @@ def coto_record(item, store, branch, stamp):
         obs['promo_label'] = 'Oferta Coto'
     return product, obs
 
-def collect_coto(stamp, terms=None, per_page=100, pages=4):
+def collect_coto(stamp, terms=None, per_page=100, pages=20):
     code, branch = coto_branch()
     products, observations, errors, capped = {}, {}, [], []
     for term in terms or TERMS:
@@ -810,17 +828,9 @@ def jumbo_record(product, sku, local_price, local_list_price, branch, stamp):
     ean_ok = bool(ean_val) and valid_ean(ean_val)
     pid = ('ean_' + ean_val) if ean_ok else ('jumbo_' + sku_id)
     
-    matches = list(re.finditer(r'(\d+(?:[.,]\d+)?)\s*(ltr?s?|l|ml|cc|cm3|kg|gr|grs|g)\b', norm))
-    unit, quantity, content = 'unidad', 1, 'Unidad / presentación indicada'
     is_pack = bool(re.search(r'\b(pack|combo|kit)\b|\b\d+\s*[xu]\b', norm))
-    if len(matches) == 1 and not is_pack:
-        amount, raw = matches[0].groups()
-        amount = positive(amount.replace(',', '.'))
-        is_weight = raw in ('kg', 'gr', 'grs', 'g')
-        unit = 'kg' if is_weight else 'litro'
-        quantity = amount / 1000 if raw in ('gr', 'grs', 'g', 'ml', 'cc', 'cm3') else amount
-        content = matches[0].group()
     if is_pack: return None
+    unit, quantity, content = parse_size(norm) or ('unidad', 1, 'Unidad / presentación indicada')
     
     brand = str(product.get('brand') or '').strip() or 'Según descripción'
     images = sku.get('images', [])
@@ -1000,18 +1010,10 @@ def parse_carrefour_record(product, sku, sim_item, branch, stamp):
     pid = ('ean_' + ean) if ean_ok else ('carrefour_' + sku_id)
 
     norm = normalize(name)
-    matches = list(re.finditer(r'(\d+(?:[.,]\d+)?)\s*(ltr?s?|l|ml|cc|cm3|kg|gr|grs|g)\b', norm))
-    unit, quantity, content = 'unidad', 1.0, 'Unidad / presentación indicada'
     is_pack = bool(re.search(r'\b(pack|combo|kit)\b|\b\d+\s*[xu]\b', norm))
-    if len(matches) == 1 and not is_pack:
-        amount, raw = matches[0].groups()
-        amount = positive(amount.replace(',', '.'))
-        is_weight = raw in ('kg', 'gr', 'grs', 'g')
-        unit = 'kg' if is_weight else 'litro'
-        quantity = amount / 1000.0 if raw in ('gr', 'grs', 'g', 'ml', 'cc', 'cm3') else amount
-        content = matches[0].group()
     if is_pack:
         return None
+    unit, quantity, content = parse_size(norm) or ('unidad', 1, 'Unidad / presentación indicada')
 
     brand = str(product.get('brand') or '').strip() or 'Carrefour'
     images = sku.get('images', [])
@@ -1163,30 +1165,111 @@ def merge_observations(previous,incoming):
         if old is None or datetime.fromisoformat(obs['query_date'])>=datetime.fromisoformat(old['query_date']): result[obs['id']] = obs
     return list(result.values())
 
-def report_sync_outcome(new_prices, sources, stamp):
-    """Report only sources attempted now; partial coverage is not a total failure."""
+FRESHNESS_HOURS = {'makro': 7 * 24}
+
+def freshness_hours(chain):
+    return FRESHNESS_HOURS.get(chain, 72)
+
+def observation_is_usable(obs):
+    """Mismas condiciones mínimas que priceIsUsable del frontend."""
+    if not obs.get('is_verified') or obs.get('is_demo') or not obs.get('branch_id'):
+        return False
+    if obs.get('price_validation') == 'pending':
+        return False
+    price = obs.get('current_price')
+    if not isinstance(price, (int, float)) or isinstance(price, bool) or price <= 0:
+        return False
+    return str(obs.get('source_url') or '').startswith('https://')
+
+def report_sync_outcome(new_prices, sources, stamp, observations=None):
+    """Clasifica la corrida contra lo que la app puede mostrar realmente.
+
+    Devuelve 0 solo si todas las fuentes intentadas quedaron completas y con
+    precios vigentes. 1 = error (nada recolectado, fuente caída o cadena sin
+    precios vigentes). 2 = parcial (se recolectaron precios pero alguna fuente
+    informó problemas). Un `partial` deja de ser un éxito silencioso.
+    """
     attempted = {chain: value for chain, value in sources.items()
                  if value.get('last_attempt') == stamp}
-    degraded = {chain: value for chain, value in attempted.items()
-                if value.get('status') in ('error', 'partial')}
-    status = 'error' if not new_prices else ('partial' if degraded else 'ok')
+    failed = {chain for chain, value in attempted.items() if value.get('status') == 'error'}
+    incomplete = {chain for chain, value in attempted.items() if value.get('status') == 'partial'}
+    stale = set()
+    fresh_counts = {}
+    if observations is not None:
+        now = datetime.fromisoformat(stamp)
+        for chain in attempted:
+            limit = freshness_hours(chain) * 3600
+            count = 0
+            for obs in observations:
+                if obs.get('supermarket_id') != chain:
+                    continue
+                if not observation_is_usable(obs):
+                    continue
+                try:
+                    observed = datetime.fromisoformat(obs['query_date'])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if 0 <= (now - observed).total_seconds() <= limit:
+                    count += 1
+            fresh_counts[chain] = count
+            if count == 0:
+                stale.add(chain)
+    degraded = failed | incomplete | stale
+    if not new_prices or failed or stale:
+        status = 'error'
+    elif incomplete:
+        status = 'partial'
+    else:
+        status = 'ok'
     lines = ['## Sincronización de precios', '',
              f'Estado: **{status}**. Precios nuevos verificados: **{new_prices}**.', '']
     for chain, value in attempted.items():
         message = ' '.join(str(value.get('message', '')).splitlines())
-        lines.append(f"- {chain}: {value.get('status')} — {message}")
+        extra = ''
+        if chain in stale:
+            extra = ' Sin precios vigentes en el catálogo: la app no mostrará esta cadena.'
+        elif chain in fresh_counts:
+            extra = f' Precios vigentes en el catálogo: {fresh_counts[chain]}.'
+        lines.append(f"- {chain}: {value.get('status')} — {message}{extra}")
         if chain in degraded and os.environ.get('GITHUB_ACTIONS') == 'true':
             # Escape workflow command data, including line breaks and percent signs.
-            detail = (chain + ': ' + message).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-            print('::warning::' + detail)
+            level = 'error' if status == 'error' else 'warning'
+            detail = (chain + ': ' + message + extra).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print(f'::{level}::' + detail)
     lines += ['', 'Las fuentes sin lectura nueva conservan sus precios y fechas originales.']
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary, 'a', encoding='utf8') as output:
             output.write('\n'.join(lines) + '\n')
     print(json.dumps({'sync_status': status, 'new_prices': new_prices,
-                      'degraded_sources': list(degraded)}, ensure_ascii=False))
-    return 1 if status == 'error' else 0
+                      'degraded_sources': sorted(degraded), 'stale_sources': sorted(stale),
+                      'fresh_prices': fresh_counts}, ensure_ascii=False))
+    return {'ok': 0, 'partial': 2, 'error': 1}[status]
+
+
+def reconcile_products(products, existing, warnings):
+    """Fusiona metadatos por EAN sin descartar el precio cuando falta la presentación.
+
+    Solo se rechaza cuando ambas partes declaran presentaciones conocidas y distintas.
+    Si una no declaró tamaño (unidad/1), se conserva la presentación comprobada.
+    Los descartes por identidad se registran como avisos, no como fallos de recolección.
+    """
+    accepted = []
+    for product in products:
+        old = existing.get(product['id'])
+        if old and old.get('ean') and product.get('ean') == old.get('ean'):
+            same = all(old.get(k) == product.get(k) for k in ('unit_measure', 'net_content_number'))
+            if same:
+                product = old
+            elif presentation_known(old) and presentation_known(product):
+                warnings.append('Presentación contradictoria para ' + product['id'])
+                continue
+            elif presentation_known(old):
+                # La presentación ya comprobada manda; el precio nuevo sigue siendo válido.
+                product = old
+            # Si la anterior no declaraba presentación, se adopta la nueva.
+        accepted.append(product)
+    return accepted
 
 
 def main():
@@ -1217,25 +1300,30 @@ def main():
             try:
                 ps,obs,branch,errors=collector()
                 existing={p['id']:p for p in snapshot['products']+products}
-                accepted=[]
-                for product in ps:
-                    old=existing.get(product['id'])
-                    if old and old.get('ean') and product.get('ean')==old.get('ean'):
-                        if any(old.get(k)!=product.get(k) for k in ('unit_measure','net_content_number')):
-                            errors.append('Presentación contradictoria para '+product['id']); continue
-                        product=old
-                    accepted.append(product)
+                warnings=[]
+                accepted=reconcile_products(ps, existing, warnings)
                 allowed={p['id'] for p in accepted}
                 obs=[o for o in obs if o['product_id'] in allowed]
                 if not obs: raise ValueError('No quedaron precios con identidad comprobada')
                 products.extend(accepted);incoming.extend(obs)
                 if branch: branches=[b for b in branches if b['id']!=branch['id']]+[branch]
-                snapshot['sources'][chain]={'status':'partial' if errors else 'ok','last_attempt':stamp,'last_success':stamp,'message':f'{len(obs)} precios consultados en {branch["name"] if branch else chain}.','errors':errors}
+                snapshot['sources'][chain]={'status':'partial' if errors else 'ok','last_attempt':stamp,'last_success':stamp,'message':f'{len(obs)} precios consultados en {branch["name"] if branch else chain}.','errors':errors,'warnings':warnings}
             except Exception as error:
                 snapshot['sources'][chain]={'status':'error','last_attempt':stamp,'last_success':snapshot.get('sources',{}).get(chain,{}).get('last_success'),'message':str(error)}
     for chain in CHAINS: snapshot['sources'].setdefault(chain,{'status':'pending','message':'Sin precios locales verificados. Pendiente conectar fuente o importar lista documentada.'})
     product_map = {p['id']:p for p in snapshot['products']}; product_map.update({p['id']:p for p in products})
-    snapshot.update(products=list(product_map.values()),observations=merge_observations(snapshot['observations'],incoming),branches=branches,last_attempt=stamp)
+    # Unify the per-unit price with the presentation finally adopted for the EAN.
+    labels = {'kg':'$ / kg','litro':'$ / L','unidad':'$ / u'}
+    for obs in incoming:
+        product = product_map.get(obs.get('product_id'))
+        if not product: continue
+        try: quantity = float(product.get('net_content_number') or 1)
+        except (TypeError, ValueError): continue
+        if quantity <= 0: continue
+        obs['price_per_unit'] = round(obs['current_price']/quantity, 2)
+        obs['unit_label'] = labels.get(product.get('unit_measure'), '$ / u')
+    merged = merge_observations(snapshot['observations'],incoming)
+    snapshot.update(products=list(product_map.values()),observations=merged,branches=branches,last_attempt=stamp)
     history = read_json(HISTORY,[])
     keys = {(o['id'],o['query_date'],o['current_price']) for o in history}
     for obs in incoming:
@@ -1244,6 +1332,7 @@ def main():
     atomic_json(HISTORY,history)
     atomic_json(SNAPSHOT,snapshot)
     print(json.dumps({'products':len(snapshot['products']),'new_prices':len(incoming),'history':len(history),'sources':snapshot['sources']},ensure_ascii=False))
-    if report_sync_outcome(len(incoming), snapshot['sources'], stamp): raise SystemExit(1)
+    code = report_sync_outcome(len(incoming), snapshot['sources'], stamp, merged)
+    if code: raise SystemExit(code)
 
 if __name__=='__main__': main()

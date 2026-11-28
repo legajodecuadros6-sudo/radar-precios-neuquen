@@ -52,9 +52,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 scripts/notify_telegram.py
-      - name: Avisar si falló la sincronización
-        if: steps.sync.outcome == 'failure'
+      - name: Avisar si la sincronización quedó incompleta
+        if: steps.sync.outcome != 'success'
         run: |
-          echo '::error::La sincronización no pudo completarse. Revisar el resumen y el paso de consulta; las fuentes sin lectura nueva conservan sus fechas originales.'
+          echo '::error::La sincronización terminó con fuentes caídas, incompletas o sin precios vigentes. Revisar el resumen del paso de consulta; las fuentes sin lectura nueva conservan sus precios y fechas originales.'
           exit 1
 

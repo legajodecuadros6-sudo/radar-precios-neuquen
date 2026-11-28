@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
@@ -13,9 +14,10 @@ spec.loader.exec_module(sync)
 
 
 class SyncOutcomeTests(unittest.TestCase):
-    def test_partial_import_succeeds_and_preserves_failed_source_history(self):
-        old = {'id': 'old@makro', 'product_id': 'old', 'query_date': '2026-11-01T00:00:00+00:00', 'current_price': 100}
-        new = {'id': 'new@coope', 'product_id': 'new', 'query_date': '2026-11-09T00:00:00+00:00', 'current_price': 200}
+    def test_failed_sources_preserve_data_but_mark_run_failed(self):
+        now = datetime.now(timezone.utc).isoformat()
+        old = {'id': 'old@makro', 'product_id': 'old', 'supermarket_id': 'makro', 'query_date': '2026-11-01T00:00:00+00:00', 'current_price': 100}
+        new = {'id': 'new@coope', 'product_id': 'new', 'supermarket_id': 'cooperativa_obrera', 'query_date': now, 'current_price': 200}
         with tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
             snap, history, summary = [Path(directory) / name for name in ('snapshot.json', 'history.json', 'summary.md')]
             sync.atomic_json(snap, {'products': [{'id': 'old'}], 'observations': [old], 'branches': [], 'sources': {}})
@@ -28,13 +30,15 @@ class SyncOutcomeTests(unittest.TestCase):
                 kwargs = {'return_value': ([{'id': 'new'}], [new], None, [])} if name == 'coope' else {'side_effect': ValueError('Fuente no disponible')}
                 stack.enter_context(mock.patch.object(sync, 'collect_' + name, **kwargs))
             with contextlib.redirect_stdout(io.StringIO()) as output:
-                sync.main()
+                with self.assertRaises(SystemExit) as raised:
+                    sync.main()
+            self.assertEqual(raised.exception.code, 1)
             self.assertEqual(sync.read_json(history, []), [old, new])
             self.assertEqual(sync.read_json(snap, {})['observations'], [old, new])
             self.assertEqual(sync.read_json(snap, {})['sources']['makro']['status'], 'error')
-            self.assertIn('**partial**', summary.read_text())
+            self.assertIn('**error**', summary.read_text())
             self.assertIn('makro: error', summary.read_text())
-            self.assertIn('::warning::makro:', output.getvalue())
+            self.assertIn('::error::makro:', output.getvalue())
 
     def test_no_new_prices_remains_failure(self):
         with mock.patch.dict(os.environ, {}, clear=True):
@@ -46,7 +50,68 @@ class SyncOutcomeTests(unittest.TestCase):
             self.assertEqual(sync.report_sync_outcome(3, sources, 'now'), 0)
         self.assertIn('"sync_status": "ok"', output.getvalue())
 
-    def test_partial_source_is_reported(self):
+    def test_partial_source_is_not_reported_as_success(self):
         with mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
-            self.assertEqual(sync.report_sync_outcome(3, {'coto': {'status': 'partial', 'last_attempt': 'now'}}, 'now'), 0)
+            self.assertEqual(sync.report_sync_outcome(3, {'coto': {'status': 'partial', 'last_attempt': 'now'}}, 'now'), 2)
         self.assertIn('"sync_status": "partial"', output.getvalue())
+
+    def test_failed_source_marks_error_even_with_new_prices(self):
+        with mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(sync.report_sync_outcome(3, {'yaguar': {'status': 'error', 'last_attempt': 'now'}}, 'now'), 1)
+        self.assertIn('"sync_status": "error"', output.getvalue())
+
+    def test_chain_without_fresh_prices_marks_error(self):
+        stamp = datetime.now(timezone.utc).isoformat()
+        observations = [{'id': 'p@coto', 'product_id': 'p', 'supermarket_id': 'coto', 'query_date': '2026-01-01T00:00:00+00:00', 'current_price': 10}]
+        with mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(sync.report_sync_outcome(3, {'coto': {'status': 'ok', 'last_attempt': stamp}}, stamp, observations), 1)
+        self.assertIn('"stale_sources": ["coto"]', output.getvalue())
+
+
+class PresentationReconciliationTests(unittest.TestCase):
+    def test_presentation_warnings_do_not_mark_source_partial(self):
+        now = datetime.now(timezone.utc).isoformat()
+        existing = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'litro', 'net_content_number': 2.25}
+        contradictory = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'litro', 'net_content_number': 1.5}
+        valid = {'id': 'ean_2', 'ean': '2', 'unit_measure': 'litro', 'net_content_number': 1.0}
+        observation = {'id': 'ean_2@coto_185@online', 'product_id': 'ean_2', 'supermarket_id': 'coto',
+                       'branch_id': 'coto_185', 'query_date': now, 'current_price': 100,
+                       'is_verified': True, 'is_demo': False, 'source_url': 'https://www.cotodigital.com.ar/x'}
+        with tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
+            snap = Path(directory) / 'snapshot.json'
+            sync.atomic_json(snap, {'products': [existing], 'observations': [], 'branches': [], 'sources': {}})
+            stack.enter_context(mock.patch.object(sync, 'SNAPSHOT', snap))
+            stack.enter_context(mock.patch.object(sync, 'HISTORY', Path(directory) / 'history.json'))
+            stack.enter_context(mock.patch.dict(os.environ, {}, clear=True))
+            stack.enter_context(mock.patch('sys.argv', ['sync', '--source', 'coto']))
+            stack.enter_context(mock.patch.object(sync, 'collect_coto', return_value=([contradictory, valid], [observation], None, [])))
+            with contextlib.redirect_stdout(io.StringIO()):
+                sync.main()
+            sources = sync.read_json(snap, {})['sources']
+            self.assertEqual(sources['coto']['status'], 'ok')
+            self.assertEqual(sources['coto']['warnings'], ['Presentación contradictoria para ean_1'])
+            self.assertEqual([o['product_id'] for o in sync.read_json(snap, {})['observations']], ['ean_2'])
+
+    def test_local_size_abbreviations_are_parsed(self):
+        self.assertEqual(sync.parse_size('arroz parboil vanguardia paq 1 kgm'), ('kg', 1.0, '1 kgm'))
+        self.assertEqual(sync.parse_size('postre exquisita 80 grm'), ('kg', 0.08, '80 grm'))
+        self.assertEqual(sync.parse_size('gaseosa 2,25 lts'), ('litro', 2.25, '2,25 lts'))
+        self.assertEqual(sync.parse_size('agua 500 ml'), ('litro', 0.5, '500 ml'))
+        self.assertIsNone(sync.parse_size('pan lactal'))
+
+    def test_missing_size_is_not_a_contradiction(self):
+        known = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'litro', 'net_content_number': 2.25}
+        unknown = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'unidad', 'net_content_number': 1}
+        errors = []
+        self.assertEqual(sync.reconcile_products([unknown], {'ean_1': known}, errors), [known])
+        self.assertEqual(errors, [])
+        errors = []
+        self.assertEqual(sync.reconcile_products([known], {'ean_1': unknown}, errors), [known])
+        self.assertEqual(errors, [])
+
+    def test_two_known_and_different_presentations_are_rejected(self):
+        first = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'litro', 'net_content_number': 2.25}
+        second = {'id': 'ean_1', 'ean': '1', 'unit_measure': 'litro', 'net_content_number': 1.5}
+        errors = []
+        self.assertEqual(sync.reconcile_products([second], {'ean_1': first}, errors), [])
+        self.assertEqual(errors, ['Presentación contradictoria para ean_1'])

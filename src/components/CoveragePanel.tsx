@@ -26,13 +26,21 @@ export function CoveragePanel({ observations, allObservations, sources }: Covera
         const rows = active.filter(o => o.supermarket_id === id);
         const dates = rows.map(o => o.query_date).sort();
         const source = activeSources[id];
-        return <div key={id} className={`rounded-xl border p-3 ${rows.length ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50'}`}>
+        const staleRows = candidateObservations.filter(o => o.supermarket_id === id && o.is_verified && !o.is_demo && Date.now() - Date.parse(o.query_date) > (id === 'makro' ? 7 * 24 : 72) * 3600 * 1000);
+        const hasFresh = rows.length > 0;
+        const status = source?.status;
+        const tone = hasFresh ? 'border-emerald-200 bg-emerald-50' : (status === 'error' || staleRows.length > 0) ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-slate-50';
+        return <div key={id} className={`rounded-xl border p-3 ${tone}`}>
           <h3 className="font-bold text-xs text-slate-800">{name}</h3>
-          <p className="text-xs mt-1 text-slate-600">{rows.length ? `${new Set(rows.map(o => o.product_id)).size} productos · ${new Set(rows.map(o => o.branch_id)).size} sucursal(es)` : 'Sin precios verificados'}</p>
+          <p className="text-xs mt-1 text-slate-600">{hasFresh ? `${new Set(rows.map(o => o.product_id)).size} productos · ${new Set(rows.map(o => o.branch_id)).size} sucursal(es)` : staleRows.length > 0 ? `Sin precios vigentes · ${staleRows.length} cotizaciones vencidas` : 'Sin precios verificados'}</p>
           {id === 'yaguar' && <p className="text-[11px] mt-1 text-slate-600">Sucursal Neuquén (Félix San Martín 1550). Precios oficiales verificados de la tienda Neuquén.</p>}
           {id === 'carrefour' && <p className="text-[11px] mt-1 text-slate-600">Sucursales Centro (Olascoaga 350) y Antártida (Antártida Arg. 3600). Precios verificados para Neuquén (CP 8300).</p>}
           {dates.length > 0 && <p className="text-[11px] mt-1 text-slate-500">Última consulta: {formatDateDisplay(dates[dates.length - 1])}</p>}
-          {(source?.status === 'error' || source?.status === 'partial') && <p className="mt-1 text-[11px] text-amber-700">Última actualización incompleta; revisá la fecha de cada precio</p>}
+          {!hasFresh && source?.last_success && <p className="text-[11px] mt-1 text-slate-500">Último éxito de la fuente: {formatDateDisplay(source.last_success)}</p>}
+          {status === 'error' && <p className="mt-1 text-[11px] font-medium text-amber-800">La última consulta falló: {source?.message || 'sin detalle'}</p>}
+          {status === 'partial' && <p className="mt-1 text-[11px] text-amber-700">Actualización incompleta{source?.errors?.length ? ` (${source.errors.length} avisos)` : ''}; revisá la fecha de cada precio.</p>}
+          {status === 'ok' && source?.warnings?.length > 0 && <p className="mt-1 text-[11px] text-slate-500">{source.warnings.length} SKU(s) descartado(s) por datos contradictorios de la fuente.</p>}
+          {!hasFresh && status === 'ok' && <p className="mt-1 text-[11px] text-amber-700">La fuente respondió, pero sus precios vencieron: falta una lectura nueva.</p>}
         </div>;
       })}
     </div>

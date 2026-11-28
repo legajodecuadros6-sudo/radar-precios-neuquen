@@ -1,41 +1,100 @@
-# HANDOFF — SYNC-004: reactivación total de precios y resolución de límite 100MB Git
+# HANDOFF — FIX-INCOMPLETE-SYNC-001
 
-- Agente/herramienta: Antigravity; modelo: Gemini.
-- Fecha/hora: 2026-11-23T00:10:00-03:00.
-- Objetivo: Diagnosticar fallo de GitHub Actions, destrabar el guardado de precios y reactivar los precios de todos los supermercados en Neuquén.
-- Estado: COMPLETADO.
-- Rama: main.
+> Regla de cierre vigente (`agent_memory/REGLAS_TRABAJO.md`). HANDOFF previo (auditoría integral) archivado en `agent_memory/history/2026-11-28_1954_Antigravity_OpenCode_AUDITORIA.md`.
 
-## Trabajo y evidencia
-1. **Diagnóstico del fallo de GitHub Actions:**
-   - La API de GitHub confirmó que los runs del 13 al 22 de noviembre fallaban en el paso `Guardar datos e historial y estado de fuentes` (`git push`).
-   - Causa: `src/data/price-history.json` alcanzó 101,8 MB el 12-11 (113.921 filas) y el 13-11 superó los 100 MiB (104.857.600 bytes), disparando el bloqueo pre-receive de GitHub (`GH001: Large files detected`).
-2. **Solución de compresión transparente:**
-   - Modificados `scripts/scrapers/sync_verified_prices.py` y `scripts/build-history.mjs` para leer/escribir `src/data/price-history.json.gz`.
-   - Tamaño reducido de 102 MB a 3,9 MB (reducción de 96,2%), permitiendo que Git y GitHub Actions acepten el archivo sin inconvenientes.
-   - Retirado `src/data/price-history.json` de Git e incorporado en `.gitignore`.
-   - Actualizado `.github/workflows/sync-prices.yml` para hacer `git add src/data/live-prices.json src/data/price-history.json.gz`.
-3. **Sincronización completa de precios (Neuquén, 22/23-11-2026):**
-   - Recolectados 11.412 precios frescos de 8 cadenas activas:
-     - Coto: 7.194
-     - Yaguar: 1.663
-     - Cooperativa Obrera: 795
-     - La Anónima: 646
-     - Carrefour: 489
-     - Jumbo: 339
-     - ChangoMás: 194
-     - Vital: 92
-   - Catálogo activo (`src/data/live-prices.json`): 12.530 productos y 13.511 cotizaciones.
-   - Histórico acumulado (`src/data/price-history.json.gz`): 125.333 cotizaciones conservadas sin pérdida (cero pérdidas respecto a las 113.921 del 12-11).
-   - Precios activos en la app (`priceIsUsable`): 11.412 cotizaciones vigentes hoy.
-4. **Pruebas y compilación:**
-   - Python: 54 tests unitarios OK (`python3 -m unittest discover -s tests -p 'test_*.py'`).
-   - Node: 35 tests PASS (`node --test tests/*.test.cjs`).
-   - Build: `npm run build` exitoso, generando bundle cliente `index-BAloxFBX.js` y `dist/data/live-prices.json` con paridad idéntica.
+## Datos del relevo
 
-## Limitaciones
-- Makro: Su sitio oficial mantiene la lista del 31 de octubre (más de 7 días); conserva histórico según D11/D20.
-- Vea y Diarco: Permanecen excluidos conforme a D3.
+- **Agente/herramienta:** Antigravity (OpenCode)
+- **Modelo realmente utilizado:** DeepSeek V4.1 Flash Free (proveedor `opencode`)
+- **Fecha y hora:** 2026-11-28T19:54:13-03:00 (ART) / 2026-11-28T22:54:13Z
+- **ID:** FIX-INCOMPLETE-SYNC-001 · **Estado:** correcciones implementadas y verificadas; **sin commit, sin push, sin deploy** (pendiente de autorización).
+- **Objetivo recibido:** “Corrección de errores: Solucionar las actualizaciones incompletas.”
+- **Repositorio/rama:** `/home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios`, `main`
+- **HEAD local:** `94878f0 chore(prices): actualizar consultas verificadas e historial` (fast-forward a `origin/main`; antes `39e7a25`)
 
-## Próximo paso
-- Realizar commit y push a GitHub (`origin main`) para que Vercel despliegue la versión actualizada y GitHub Actions continúe las actualizaciones automáticas diarias con éxito.
+## Diagnóstico confirmado (antes de corregir)
+
+El sync real del 28-11 (18:38Z) terminó con **La Anónima y Yaguar en HTTP 403** y aun así el workflow figuraba exitoso. Causas:
+
+1. `continue-on-error: true` + `report_sync_outcome()` que solo fallaba con `new_prices == 0` ⇒ los errores de fuente quedaban como advertencia.
+2. “Presentación contradictoria” descartaba SKUs válidos: 58 en Jumbo, 33 en Carrefour, 68 en Coto, 8 en ChangoMás, 1 en Vital. Causa: abreviaturas (`grm`, `kgm`, `gr`) no parseadas y `unidad/1` tratado como contradicción.
+3. Coto llegaba al tope de páginas (4 × 100) en 14 términos ⇒ cobertura recortada.
+4. Telegram contaba `partial` como cadena sana y anunciaba “Sincronización Exitosa”.
+5. La UI no distinguía por cadena entre vencida, caída o incompleta.
+
+## Correcciones aplicadas (working tree, sin commit)
+
+### 1. Semántica de resultado del sync — `scripts/scrapers/sync_verified_prices.py`
+- `report_sync_outcome()` ahora evalúa lo que la app puede mostrar:
+  - **exit 1 (error):** sin precios nuevos, alguna fuente en `error` o alguna cadena intentada **sin precios vigentes** (72 h; Makro 168 h) según `observation_is_usable()` (mismas condiciones mínimas que `priceIsUsable`).
+  - **exit 2 (parcial):** se recolectaron precios pero alguna fuente reportó fallos de recolección.
+  - **exit 0:** todas las fuentes intentadas completas y con precios vigentes.
+- El resumen de GitHub (`$GITHUB_STEP_SUMMARY`) y el JSON de salida incluyen `sync_status`, `degraded_sources`, `stale_sources` y `fresh_prices`.
+- `main()` devuelve el código real (`SystemExit(code)`), no siempre 1.
+
+### 2. Reconciliación de identidad y presentación
+- Nueva `parse_size()` única para Coto/Jumbo/Carrefour: reconoce `kgm`, `kgrs`, `grm`, `grms`, `gramos`, `lts`, `ltrs`, `litros`, `cc`, `cm3`, etc.
+- Nueva `reconcile_products()`: si una de las dos presentaciones es desconocida (`unidad/1`), se conserva la conocida y **se acepta el precio**; solo se rechaza cuando ambas son conocidas y distintas (p. ej. EAN `7790272000831` declarado 120 cc y 126 cc: se rechaza, no se inventa).
+- Los descartes por identidad se guardan en `sources[chain].warnings` y **ya no** convierten la fuente en `partial`.
+- `price_per_unit` y `unit_label` se recalculan con la presentación finalmente adoptada.
+
+### 3. Cobertura Coto
+- `collect_coto(..., pages=20)` (antes 4). Sonda real: `aceite` 837 resultados y `leche` 1.167 sin tope; antes ambos quedaban recortados a 400.
+
+### 4. Workflow — `.github/workflows/sync-prices.yml`
+- Paso final: `if: steps.sync.outcome != 'success'` (antes `== 'failure'`), con mensaje que distingue fuentes caídas, incompletas o sin precios vigentes. Se mantiene `continue-on-error: true` para **no perder** el commit de datos ni la notificación.
+
+### 5. Telegram — `scripts/notify_telegram.py`
+- Calcula precios vigentes reales por cadena (mismas reglas de usabilidad).
+- Encabezado honesto: “Atención: N con error o sin precios vigentes · M con avisos” / “Sincronización incompleta” / “Sincronización completa”.
+- Marca `⛔ sin precios vigentes` y muestra avisos de identidad.
+
+### 6. UI — `src/components/CoveragePanel.tsx`
+- Por cadena: tono ámbar si está vencida o con error, “Sin precios vigentes · N cotizaciones vencidas”, último éxito de la fuente, detalle del error y avisos de identidad.
+
+### 7. Pruebas — `tests/test_sync_outcome.py`
+- Nuevos casos: fuente caída con precios nuevos ⇒ error; cadena sin precios vigentes ⇒ error; `partial` ⇒ código 2; abreviaturas locales; presentación desconocida no descarta; contradicción real se rechaza; avisos de identidad no marcan `partial`.
+
+## Verificación ejecutada
+
+- `python3 -m unittest discover -s tests -p 'test_*.py'` → **60 OK**.
+- `node --test tests/*.test.cjs` → **35 pass, 0 fail**.
+- `npx tsc --noEmit` → **OK**.
+- `npm run build` → **OK** (bundle `dist/assets/index-*.js` 1,52 MB; el catálogo va por `public/data/`, no en el bundle).
+- Sondas reales de solo lectura:
+  - Carrefour (`arroz`, `postre`, `condimento`, `cereal`, `aceite`): rechazos por identidad **8 → 1**.
+  - Coto (`aceite`): rechazos **37 → 4**; sin topes de página con 20 páginas.
+  - Clasificación sobre el catálogo actual: `sync_status=error` por La Anónima/Yaguar 403 (correcto; antes era silencioso).
+- `python3 scripts/notify_telegram.py` (sin secretos) → encabezado “2 con error · 5 con avisos”.
+
+## Estado del proyecto tras la sesión
+
+- Catálogo local = `origin/main`: **12.872 productos / 13.912 observaciones**, `last_attempt 2026-11-28T18:38:34Z`.
+- Fuentes: Coope ok (797) · Makro ok (36) · Coto partial (7.211; 82 avisos, se corrigen con este cambio) · ChangoMás partial (189) · Vital partial (92) · Jumbo partial (338) · Carrefour partial (465) · **La Anónima error 403** (último éxito 27-11) · **Yaguar error 403** (último éxito 26-11).
+- Sin commit/push: las correcciones **no están en producción** todavía. Vercel sigue sirviendo el código anterior.
+
+## Pendiente / bloqueado
+
+1. **Autorización del usuario** para commit + push a `origin/main` (sin token GitHub en el entorno; ver abajo).
+2. **Autorización** para deploy en producción (Vercel).
+3. **La Anónima / Yaguar 403**: no se resuelve con código; requiere proxy residencial argentino o runner self-hosted (H3). Hasta entonces el workflow fallará con razón y Telegram lo informará.
+4. H2 (Coto con descuentos legacy ocultos por `priceIsUsable`): 64 observaciones históricas; el colector actual ya no emite descuentos. Sin acción.
+5. Supabase estancado (D20/D24 pendiente), n8n sin despublicar, bundle histórico.
+
+## Credenciales (presencia, sin exponer valores)
+
+- `git remote`: `https://github.com/legajodecuadros6-sudo/radar-precios-neuquen.git`
+- `gh` no instalado; `GITHUB_TOKEN` ausente en el entorno; existe `~/.config/gh/hosts.yml`.
+- `VERCEL_TOKEN` ausente como variable; hay credenciales locales de Vercel en el perfil.
+
+## Próximo paso exacto
+
+Pedir autorización para: (a) commit de los 6 archivos de código/pruebas + memoria; (b) push a `origin/main`; (c) deploy a producción. Tras el push, el próximo cron (11:00 UTC) aplicará las correcciones y el run quedará **rojo** mientras La Anónima/Yaguar sigan en 403 (comportamiento buscado: visibilidad real).
+
+## Restricciones respetadas
+
+- No se modificaron precios, EAN, fechas ni históricos.
+- No se borraron productos ni sucursales.
+- No se tocó Supabase, n8n, Render ni Vercel.
+- No se ejecutó el sync real ni se alteró el catálogo.
+- Sin commit, push ni deploy.

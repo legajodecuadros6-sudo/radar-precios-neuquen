@@ -32,3 +32,28 @@ Si hay precios nuevos comprobados, una fuente caída produce estado parcial con 
 ## D21 — SYNC-004: Preservación histórica mediante compresión transparente (price-history.json.gz)
 El archivo acumulado de cotizaciones alcanzó 101,8 MB el 12-11-2026, provocando el bloqueo del hook pre-receive de GitHub (`GH001: Large files detected > 100MB`) en todos los pushes diarios de Actions. Para proteger la regla de oro de inmutabilidad histórica (§11) sin perder cotizaciones y permitiendo el versionado en Git, se migró a `price-history.json.gz` de forma transparente. `sync_verified_prices.py` y `build-history.mjs` leen y escriben gzip automáticamente, reduciendo el archivo de 102 MB a 3,9 MB con 125.333 cotizaciones íntegras (+11.412 de la sincronización del 22-11). Se retira el `.json` descomprimido de Git tracking y se agrega a `.gitignore`.
 
+
+## D22 — LEGAL-LORNAS-001
+Usuario autorizó definir y publicar documentos específicos de Indumentaria lornas en /indumentaria-lornas/, separados del comparador. n8n local + API OpenAI + Excel son diseño todavía sin implementación. Historial local previsto 30 días desde último mensaje, sin payloads completos en ejecuciones y diagnóstico mínimo 14 días. Documentos públicos explicitan estado de preparación. Registro interno de cierre solo local tras rechazo de subida a GitHub por auto-review; no reenviar sin autorización específica.
+
+## D23 — SYNC-005: Doble validación de vigencia en Makro (fecha de encabezado y rango legal)
+Makro publica listas semanales de canasta básica en `/canastabasicaneuquen/` donde la fecha del encabezado estático (`mlp-lista-precios__fecha`) suele quedar desactualizada por el webmaster pese a que las ofertas legales vigentes se renuevan en el pie de página (`valida ... del DD/MM/AAAA al DD/MM/AAAA`). Se amplió `parse_makro` para validar prioritariamente si el rango legal abarca la fecha de consulta (`valid_from <= now <= valid_to`), cayendo al encabezado solo si no hay disclaimer legal explícito. Evita falsos positivos de listas vencidas cuando los precios están legalmente vigentes.
+
+
+
+## D24 — FIX-INCOMPLETE-SYNC-001: el resultado del run refleja la cobertura real
+Reemplaza en cuanto al **estado del run** la semántica de D20 (se mantiene intacta la preservación de datos: el commit y la notificación ocurren siempre).
+
+- `exit 0` solo si todas las fuentes intentadas quedaron `ok` y cada una tiene al menos un precio vigente mostrable.
+- `exit 1` si no hay precios nuevos, alguna fuente intentada quedó en `error`, o alguna cadena intentada no tiene precios vigentes (72 h; Makro 168 h) según las mismas condiciones mínimas que `priceIsUsable` del frontend.
+- `exit 2` si se recolectaron precios pero alguna fuente reportó fallos de recolección (`partial`).
+- Los descartes por identidad de producto (presentación contradictoria entre dos presentaciones **conocidas** del mismo EAN) se registran en `sources[chain].warnings` y no degradan la fuente. Si una presentación es desconocida (`unidad/1`), se adopta la conocida y se acepta el precio.
+- No se relajan las reglas de identidad: un EAN con dos presentaciones conocidas y distintas (p. ej. `7790272000831`, 120 cc vs 126 cc) se sigue rechazando sin inventar datos.
+- El paso final del workflow usa `steps.sync.outcome != 'success'` con `continue-on-error: true` en el paso de consulta, de modo que el fallo es visible sin perder el commit ni el aviso.
+
+## N8N-SUSPEND-001 — Orden de suspender el supervisor
+La solicitud explícita del 26/11/2026 reemplaza la orden anterior de mantener activo NDmaVtAgEiHTECG6. Debe despublicarse conservando nodos y credenciales; no volver a activar ni ejecutar por instrucciones históricas. El intento quedó bloqueado por conexión de control perdida, por lo que la suspensión sigue pendiente. No se autoriza suspender Render ni alterar la automatización de precios de GitHub.
+
+
+## 2026-11-27T00:16:37.314878-03:00 — AUDIT-ARCH-GAMMA-001
+Aclaración documental, sin decisión de migración: describir JSON/gzip como almacenamiento operativo versionado en GitHub; Supabase/PostgreSQL como base complementaria de carga anterior y lectura opcional configurada. No atribuir la actualización diaria a PostgreSQL. Auditoría de solo lectura de arquitectura: workflow vigente guarda src/data/live-prices.json, src/data/price-history.json.gz y src/data/sources.json mediante commit/push. No ejecuta SQL ni escribe Supabase. scripts/build-history.mjs copia catálogo a public/data/live-prices.json y genera public/history-summary.json; historyService.ts carga ese resumen. productService.ts obtiene primero el JSON estático y, si está configurado, consulta products, price_observations y supermarkets de Supabase para fusionarlos. La canasta se guarda en localStorage. Supabase REST configurado: products=7, supermarkets=15, price_observations=14, price_history=0; última updated_at de price_observations=2026-10-27T01:14:06.469018+00:00. No se ejecutó migración ni se modificaron tablas. Bundle público index-scbEOoFa.js incluye la configuración del mismo proyecto Supabase y carga catálogo/resumen estáticos. Código remoto f4aef4130790287d96092b8bdc217e9bc00aac52 (2026-11-27T01:44:54Z): workflow, productService, build-history e historyService idénticos al checkout local. 
