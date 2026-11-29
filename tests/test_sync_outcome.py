@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
+from urllib.error import HTTPError, URLError
 
 spec = importlib.util.spec_from_file_location('sync_outcome', Path(__file__).resolve().parents[1] / 'scripts/scrapers/sync_verified_prices.py')
 sync = importlib.util.module_from_spec(spec)
@@ -115,3 +116,60 @@ class PresentationReconciliationTests(unittest.TestCase):
         errors = []
         self.assertEqual(sync.reconcile_products([second], {'ean_1': first}, errors), [])
         self.assertEqual(errors, ['Presentación contradictoria para ean_1'])
+
+
+class NetworkRetryAndValidationTests(unittest.TestCase):
+    def test_valid_price_accepts_plausible_amounts(self):
+        self.assertEqual(sync.valid_price(0.5, 'azúcar'), 0.5)
+        self.assertEqual(sync.valid_price(1549.99, 'leche'), 1549.99)
+        self.assertEqual(sync.valid_price(5_000_000.0, 'electro'), 5_000_000.0)
+        self.assertEqual(sync.valid_price('1250', 'fideos'), 1250.0)
+
+    def test_valid_price_rejects_anomalies(self):
+        with self.assertRaises(ValueError):
+            sync.valid_price(0.49, 'micro-centavos')
+        with self.assertRaises(ValueError):
+            sync.valid_price(0.0, 'gratis')
+        with self.assertRaises(ValueError):
+            sync.valid_price(-150.0, 'negativo')
+        with self.assertRaises(ValueError):
+            sync.valid_price(5_000_001.0, 'desborde')
+        with self.assertRaises(ValueError):
+            sync.valid_price('invalido', 'texto')
+
+    def test_request_with_retry_succeeds_on_first_try(self):
+        dummy_res = mock.MagicMock()
+        with mock.patch.object(sync, 'urlopen', return_value=dummy_res) as mock_url:
+            res = sync.request_with_retry('https://example.com/api', timeout=10)
+            self.assertEqual(res, dummy_res)
+            self.assertEqual(mock_url.call_count, 1)
+
+    def test_request_with_retry_recovers_from_transient_error(self):
+        dummy_res = mock.MagicMock()
+        err_502 = HTTPError('https://example.com/api', 502, 'Bad Gateway', {}, None)
+        with mock.patch.object(sync, 'urlopen', side_effect=[err_502, dummy_res]) as mock_url, \
+             mock.patch('time.sleep') as mock_sleep:
+            res = sync.request_with_retry('https://example.com/api', timeout=10, max_retries=2, backoff_factor=0.01)
+            self.assertEqual(res, dummy_res)
+            self.assertEqual(mock_url.call_count, 2)
+            self.assertEqual(mock_sleep.call_count, 1)
+
+    def test_request_with_retry_does_not_retry_non_retryable_status(self):
+        err_404 = HTTPError('https://example.com/api', 404, 'Not Found', {}, None)
+        with mock.patch.object(sync, 'urlopen', side_effect=err_404) as mock_url, \
+             mock.patch('time.sleep') as mock_sleep:
+            with self.assertRaises(HTTPError) as ctx:
+                sync.request_with_retry('https://example.com/api', timeout=10, max_retries=2)
+            self.assertEqual(ctx.exception.code, 404)
+            self.assertEqual(mock_url.call_count, 1)
+            self.assertEqual(mock_sleep.call_count, 0)
+
+    def test_request_with_retry_exhausts_retries(self):
+        err_503 = HTTPError('https://example.com/api', 503, 'Service Unavailable', {}, None)
+        with mock.patch.object(sync, 'urlopen', side_effect=err_503) as mock_url, \
+             mock.patch('time.sleep') as mock_sleep:
+            with self.assertRaises(HTTPError):
+                sync.request_with_retry('https://example.com/api', timeout=10, max_retries=3, backoff_factor=0.001)
+            self.assertEqual(mock_url.call_count, 3)
+            self.assertEqual(mock_sleep.call_count, 2)
+

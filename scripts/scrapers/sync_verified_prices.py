@@ -17,6 +17,7 @@ import unicodedata
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urlparse, quote
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,8 +30,36 @@ TERMS = ['aceite','leche','yerba','arroz','fideos','harina','azucar','galletitas
 def normalize(value):
     return ''.join(c for c in unicodedata.normalize('NFD', str(value).lower()) if unicodedata.category(c) != 'Mn')
 
-def request_json(url, payload=None):
-    with urlopen(Request(url, data=json.dumps(payload).encode() if payload is not None else None, headers={'Accept':'application/json','Content-Type':'application/json','User-Agent':'RadarPreciosNeuquen/1.1'}), timeout=20) as response:
+def request_with_retry(request_or_url, timeout=20, max_retries=3, backoff_factor=0.5, retry_status=(429, 500, 502, 503, 504)):
+    """Ejecuta una petición HTTP con reintentos exponenciales ante fallos transitorios."""
+    req = request_or_url if isinstance(request_or_url, Request) else Request(request_or_url)
+    last_err = None
+    for attempt in range(max_retries):
+        try:
+            return urlopen(req, timeout=timeout)
+        except HTTPError as err:
+            last_err = err
+            if err.code in retry_status and attempt < max_retries - 1:
+                sleep_time = backoff_factor * (2 ** attempt) + 0.1
+                time.sleep(sleep_time)
+                continue
+            raise
+        except (URLError, TimeoutError, ConnectionResetError, OSError) as err:
+            last_err = err
+            if attempt < max_retries - 1:
+                sleep_time = backoff_factor * (2 ** attempt) + 0.1
+                time.sleep(sleep_time)
+                continue
+            raise
+    if last_err:
+        raise last_err
+
+def request_json(url, payload=None, headers=None, timeout=20, max_retries=3):
+    h = {'Accept':'application/json','Content-Type':'application/json','User-Agent':'RadarPreciosNeuquen/1.1'}
+    if headers:
+        h.update(headers)
+    req = Request(url, data=json.dumps(payload).encode() if payload is not None else None, headers=h)
+    with request_with_retry(req, timeout=timeout, max_retries=max_retries) as response:
         return json.load(response)
 
 def read_json(path, default):
@@ -59,9 +88,19 @@ def atomic_json(path, value):
         temp = out.name
     os.replace(temp, path)
 
+MIN_PRICE = 0.5
+MAX_PRICE = 5_000_000.0
+
 def positive(value):
     number = float(value)
     if not math.isfinite(number) or number <= 0: raise ValueError('Valor no positivo')
+    return number
+
+def valid_price(value, name=''):
+    """Valida que un importe de precio sea numérico, positivo y dentro de límites plausibles de consumo."""
+    number = positive(value)
+    if not (MIN_PRICE <= number <= MAX_PRICE):
+        raise ValueError(f"Precio fuera de rango de sanidad ({number:g} para '{name or 'producto'}')")
     return number
 
 def valid_ean(code):
@@ -113,7 +152,7 @@ def category(name):
 def coope_record(article, branch, stamp):
     code, name = str(article.get('cod_interno') or '').strip(), str(article.get('descripcion') or '').strip()
     if not code or not name or str(article.get('estado')) != '1': return None
-    price = positive(article.get('precio'))
+    price = valid_price(article.get('precio'), name)
     raw_unit = normalize(article.get('unimed_desc',''))
     try: amount = positive(article.get('gramaje'))
     except (ValueError,TypeError): amount = 1
@@ -192,9 +231,9 @@ def mas_record(product, sku, response, branch, stamp):
     if row.get('tax',0)!=0 or row.get('priceTags') or row.get('sellingPrice')!=row.get('price'): return None
     local = any(d.get('warehouseId')=='Inv-Full-3608' and d.get('dockId')=='Muelle-Full-3608' for info in response.get('logisticsInfo',[]) if info.get('itemIndex')==0 for sla in info.get('slas',[]) for d in sla.get('deliveryIds',[]))
     if not local: return None
-    price = positive(row.get('sellingPrice'))/100
     name = sku.get('name') or product['productName']
     if not mas_in_scope(name): return None
+    price = valid_price(positive(row.get('sellingPrice'))/100, name)
     # Only normalize unambiguous single-pack sizes; other packs remain per unit.
     matches = list(re.finditer(r'(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|ml|cc|cm3|lts?|l)\b',normalize(name)))
     unit,quantity,content = 'unidad',1,'Unidad / presentación indicada'
@@ -280,7 +319,7 @@ def parse_makro(page, stamp):
         size=re.search(r'(?:x|\b)(\d+(?:[.,]\d+)?)\s*(kg|grs|gr|g|ml|cc|l)\.?$',normalize(name))
         if not size or re.search(r'\d+\s*(?:s|u|un)\s*x',normalize(name)): continue
         if not re.fullmatch(r'\$\s*[0-9.]+,\d{2}',regular): raise ValueError('Makro: importe no reconocido')
-        price=positive(regular.replace('$','').replace('.','').replace(',','.').strip())
+        price=valid_price(regular.replace('$','').replace('.','').replace(',','.').strip(), name)
         amount,raw=size.groups();amount=positive(amount.replace(',','.'))
         unit='kg' if raw in ('kg','g','gr','grs') else 'litro'
         quantity=amount/1000 if raw in ('g','gr','grs','ml','cc') else amount
@@ -295,7 +334,7 @@ def parse_makro(page, stamp):
 
 def collect_makro(stamp):
     headers={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'}
-    with urlopen(Request(MAKRO_URL,headers=headers),timeout=25) as response:
+    with request_with_retry(Request(MAKRO_URL,headers=headers),timeout=25) as response:
         page=response.read().decode('utf-8')
     return parse_makro(page,stamp)
 
@@ -343,7 +382,7 @@ def vital_record(product,sku,response,stamp):
         pack=re.search(r'(\d+)\s*u\s+\d',normalize(name))
         if pack:
             quantity*=int(pack.group(1));content=f'{quantity:g} {unit} (pack)'
-    pid='ean_'+ean;price/=100
+    pid='ean_'+ean;price=valid_price(price/100, name)
     link=product.get('linkText','')
     if not link or '/' in link or '?' in link: return None
     images=sku.get('images',[])
@@ -355,7 +394,7 @@ def collect_vital(stamp):
     regions=request_json(VITAL_URL+'/api/checkout/pub/regions?country=ARG&postalCode=8300&sc=1')
     if not any(s.get('id')=='arvitalne' for region in regions for s in region.get('sellers',[])):
         raise ValueError('Vital: no se confirmó vendedor de Neuquén')
-    with urlopen(Request(VITAL_URL+'/',headers={'User-Agent':'RadarPreciosNeuquen/1.1'}),timeout=25) as response:
+    with request_with_retry(Request(VITAL_URL+'/',headers={'User-Agent':'RadarPreciosNeuquen/1.1'}),timeout=25) as response:
         candidates=vital_catalog(response.read().decode('utf-8'))
     products,observations,errors={},{},[]
     for index,(product,sku) in enumerate(candidates,1):
@@ -386,7 +425,7 @@ YAGUAR_HEADERS = {
 }
 
 def yagu_json(url):
-    with urlopen(Request(url,headers=YAGUAR_HEADERS),timeout=25) as response:
+    with request_with_retry(Request(url,headers=YAGUAR_HEADERS),timeout=25) as response:
         return json.loads(response.read().decode('utf-8-sig'))
 
 
@@ -402,8 +441,8 @@ def yagu_record(item,stamp):
         raw=str(prices.get(key) or '')
         if not raw.isdigit(): raise ValueError('Importe no reconocido')
         return int(raw)/10**decimals
-    price=positive(money('price'))
-    regular=price if not str(prices.get('regular_price') or '').isdigit() else positive(money('regular_price'))
+    price=valid_price(money('price'), item.get('name'))
+    regular=price if not str(prices.get('regular_price') or '').isdigit() else valid_price(money('regular_price'), item.get('name'))
     minimum,multiple=limits.get('minimum'),limits.get('multiple_of')
     if type(minimum) is not int or minimum<1 or type(multiple) is not int or multiple<1: raise ValueError('Cantidad ambigua')
     name=str(item.get('name') or '').strip()
@@ -525,7 +564,7 @@ def anonima_branch():
         'Sec-Fetch-Site': 'same-site'
     }
     req = Request(ANONIMA_API + '/sucursal/8300', headers=branch_headers)
-    with urlopen(req, timeout=15) as res:
+    with request_with_retry(req, timeout=15) as res:
         data = json.loads(res.read().decode('utf-8'))
     super_data = data.get('super') or {}
     sucursales = super_data.get('sucursales') or []
@@ -558,9 +597,9 @@ def anonima_record(item, branch, stamp, ean=None):
     if not code or not name or not mas_in_scope(name): return None
     stock_val = str(item.get('stock') or '').strip()
     if not stock_val.isdigit() or int(stock_val) <= 0: return None
-    price = positive(item.get('price'))
+    price = valid_price(item.get('price'), name)
     raw_reg = item.get('regular_price')
-    regular = positive(raw_reg) if raw_reg and str(raw_reg).isdigit() else price
+    regular = valid_price(raw_reg, name) if raw_reg and str(raw_reg).isdigit() else price
     regular_price = max(regular, price)
 
     matches = list(re.finditer(r'(\d+(?:[.,]\d+)?)\s*(kg|grs?|g|ml|cc|cm3|lts?|l)\b', normalize(name)))
@@ -631,7 +670,7 @@ def collect_la_anonima(stamp, terms=None, max_detail_eans=25):
     for term in terms or TERMS:
         try:
             req = Request(f'{ANONIMA_URL}/buscar/{quote(term)}', headers=ANONIMA_HEADERS)
-            with urlopen(req, timeout=15) as res:
+            with request_with_retry(req, timeout=15) as res:
                 page = res.read().decode('utf-8', errors='ignore')
             parser = AnonimaCardParser()
             parser.feed(page)
@@ -656,7 +695,7 @@ def collect_la_anonima(stamp, terms=None, max_detail_eans=25):
             try:
                 detail_url = f'{ANONIMA_URL}{href}'
                 req = Request(detail_url, headers=ANONIMA_HEADERS)
-                with urlopen(req, timeout=10) as res:
+                with request_with_retry(req, timeout=10) as res:
                     detail_page = res.read().decode('utf-8', errors='ignore')
                 m = re.search(r'data-flix-ean=\"(\d+)\"', detail_page)
                 if m and valid_ean(m.group(1)):
@@ -698,7 +737,7 @@ def coto_parse_branches(page):
 def coto_branch(page=None):
     if page is None:
         req = Request(COTO_SUCURSALES, headers=COTO_HEADERS)
-        with urlopen(req, timeout=20) as res:
+        with request_with_retry(req, timeout=20) as res:
             page = res.read().decode('utf-8', errors='ignore')
     candidates = [r for r in coto_parse_branches(page)
                   if 'neuquen' in normalize(r['name']) and 'neuquen' in normalize(r['address'])]
@@ -719,7 +758,7 @@ def coto_record(item, store, branch, stamp):
     if branch and branch.get('id') and branch['id'] != 'coto_'+str(store): raise ValueError('Sucursal '+str(store)+' no coincide con '+str(branch.get('id')))
     price_rows = [p for p in (data.get('price') or []) if str(p.get('store'))==store]
     if not price_rows or not isinstance(price_rows[0].get('listPrice'),(int,float)) or isinstance(price_rows[0].get('listPrice'),(bool,)): return None
-    regular = float(positive(price_rows[0]['listPrice']))
+    regular = valid_price(positive(price_rows[0]['listPrice']), name)
     current = regular
     # Discounts are global and do not prove quantity, validity or local eligibility.
     # Keep only the explicitly regional list price until conditions are verified.
@@ -751,7 +790,7 @@ def collect_coto(stamp, terms=None, per_page=100, pages=20):
             try:
                 url = COTO_SEARCH+'/'+quote(term)+'?'+urlencode({'key':COTO_KEY,'num_results_per_page':per_page,'page':page})
                 req = Request(url, headers={**COTO_HEADERS,'Accept':'application/json,*/*;q=0.8'})
-                with urlopen(req, timeout=20) as res:
+                with request_with_retry(req, timeout=20) as res:
                     payload = json.loads(res.read().decode('utf-8-sig'))
                 response = payload.get('response',{})
                 items = response.get('selected_items') or response.get('results') or []
@@ -813,7 +852,7 @@ def init_jumbo_session():
         }
     }
     req = Request(JUMBO_SESSION, data=json.dumps(payload).encode('utf-8'), headers={**JUMBO_HEADERS, 'Content-Type': 'application/json'})
-    with urlopen(req, timeout=15) as res:
+    with request_with_retry(req, timeout=15) as res:
         cookies = [c.split(';')[0] for c in res.headers.get_all('Set-Cookie', [])]
         return '; '.join(cookies)
 
@@ -848,8 +887,8 @@ def jumbo_record(product, sku, local_price, local_list_price, branch, stamp):
     if ean_ok: prod_data['ean'] = ean_val
     
     source_url = str(product.get('link') or 'https://www.jumbo.com.ar')
-    current = float(positive(local_price))
-    regular = float(positive(local_list_price)) if (local_list_price and local_list_price >= current) else current
+    current = valid_price(local_price, name)
+    regular = valid_price(local_list_price, name) if (local_list_price and local_list_price >= current) else current
     
     notes = 'Precio verificado de Jumbo Neuquén (Portal Patagonia, J.J. Lastra 2400). Retiro en tienda y entrega a domicilio disponibles.'
     if regular > current:
@@ -898,7 +937,7 @@ def collect_jumbo(stamp, terms=None, items_per_term=25):
         try:
             url = f"{JUMBO_SEARCH}?ft={quote(term)}&_from=0&_to={items_per_term-1}"
             req = Request(url, headers={**JUMBO_HEADERS, 'Cookie': cookie_str})
-            with urlopen(req, timeout=15) as res:
+            with request_with_retry(req, timeout=15) as res:
                 items_page = json.loads(res.read().decode('utf-8'))
             if not isinstance(items_page, list) or not items_page:
                 continue
@@ -915,7 +954,7 @@ def collect_jumbo(stamp, terms=None, items_per_term=25):
                 sim_items = [{"id": s, "quantity": 1, "seller": JUMBO_SELLER} for s in batch]
                 sim_payload = {"items": sim_items, "country": "ARG"}
                 req_sim = Request(JUMBO_SIM, data=json.dumps(sim_payload).encode('utf-8'), headers={**JUMBO_HEADERS, 'Content-Type': 'application/json', 'Cookie': cookie_str})
-                with urlopen(req_sim, timeout=20) as res_sim:
+                with request_with_retry(req_sim, timeout=20) as res_sim:
                     sim_data = json.loads(res_sim.read().decode('utf-8'))
                 
                 for it in sim_data.get('items', []):
@@ -992,13 +1031,13 @@ def parse_carrefour_record(product, sku, sim_item, branch, stamp):
     if selling_price_cents is None:
         return None
     try:
-        current_price = positive(selling_price_cents) / 100.0
+        current_price = valid_price(positive(selling_price_cents) / 100.0, name)
     except ValueError:
         return None
 
     regular_price_cents = sim_item.get('listPrice') or sim_item.get('price') or selling_price_cents
     try:
-        regular_price = positive(regular_price_cents) / 100.0
+        regular_price = valid_price(positive(regular_price_cents) / 100.0, name)
     except ValueError:
         regular_price = current_price
     if regular_price < current_price:
@@ -1078,7 +1117,7 @@ def collect_carrefour(stamp=None, terms=None, items_per_term=25):
         try:
             url = f"{CARREFOUR_SEARCH}?ft={quote(term)}&_from=0&_to={items_per_term - 1}"
             req = Request(url, headers=CARREFOUR_HEADERS)
-            with urlopen(req, timeout=12) as res:
+            with request_with_retry(req, timeout=12) as res:
                 items_page = json.loads(res.read().decode('utf-8'))
             if not isinstance(items_page, list):
                 continue
@@ -1106,7 +1145,7 @@ def collect_carrefour(stamp=None, terms=None, items_per_term=25):
                 data=json.dumps(sim_payload).encode('utf-8'),
                 headers=CARREFOUR_HEADERS
             )
-            with urlopen(req_sim, timeout=18) as res_sim:
+            with request_with_retry(req_sim, timeout=18) as res_sim:
                 sim_data = json.loads(res_sim.read().decode('utf-8'))
             for sim_it in sim_data.get('items', []):
                 s_id = str(sim_it.get('id') or '')
