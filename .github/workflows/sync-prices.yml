@@ -36,14 +36,42 @@ jobs:
       - name: Verificar que el catálogo completo se publica
         run: |
           node --input-type=module -e "import fs from 'node:fs'; const source=fs.readFileSync('src/data/live-prices.json','utf8'); const deployed=fs.readFileSync('dist/data/live-prices.json','utf8'); if (source !== deployed) throw Error('El catálogo publicado no coincide con la importación');"
+      - name: Preservar diagnóstico y estado de fuentes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            src/data/live-prices.json
+            src/data/price-history.json.gz
+            src/data/sources.json
+          retention-days: 7
       - name: Guardar datos e historial y estado de fuentes
         run: |
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add src/data/live-prices.json src/data/price-history.json.gz src/data/sources.json
           if ! git diff --staged --quiet; then
+            if [ "${GITHUB_REF:-}" != 'refs/heads/main' ]; then
+              echo '::error::Solo se permite guardar precios desde main. Las cotizaciones se conservan en el artifact de esta ejecución.'
+              exit 1
+            fi
+            if ! git fetch --no-tags origin refs/heads/main; then
+              echo '::error::No se pudo comprobar main en el remoto. No se publica; revisar el error de Git y el artifact de cotizaciones.'
+              exit 1
+            fi
+            if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+              echo '::error::main cambió durante la consulta. Se detiene el guardado sin mezclar ni sobrescribir datos; revisar el artifact y reconciliar antes de recuperar.'
+              exit 1
+            fi
             git commit -m 'chore(prices): actualizar consultas verificadas e historial'
-            git push
+            if ! git push origin HEAD:refs/heads/main; then
+              echo '::error::Git rechazó el guardado. No se fuerza el push ni se reintenta; revisar el error y recuperar las cotizaciones desde el artifact.'
+              exit 1
+            fi
+          else
+            echo 'Sin cambios en catálogo, historial o fuentes; no se crea commit ni se publica.'
           fi
       - name: Notificar estado por Telegram
         if: always()
