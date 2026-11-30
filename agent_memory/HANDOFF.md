@@ -1,48 +1,58 @@
-# HANDOFF — DATA-CARREFOUR-CHANGOMAS-VITAL-001: Sincronización Exitosa de Carrefour, ChangoMás y Vital
+# HANDOFF — FEAT-RADAR-ASSISTANT-001 & DATA-SYNC-CONSOLIDATION
 
-> Regla de cierre vigente (`agent_memory/REGLAS_TRABAJO.md`). Historial archivado en `agent_memory/history/2026-11-29_2047_Antigravity_Gemini_DATA-CARREFOUR-CHANGOMAS-VITAL-001.md`.
+> Regla de cierre vigente (`agent_memory/REGLAS_TRABAJO.md`). Historial archivado en `agent_memory/history/2026-11-29_2220_Antigravity_Gemini_RADAR-ASSISTANT-DECISION-001.md`.
 
 ## Datos del relevo
 
 - **Agente / Herramienta:** Antigravity
 - **Modelo utilizado:** Gemini (Advanced Agentic Coding)
-- **Fecha y hora:** 2026-11-29T20:47:00-03:00 (ART) / 2026-11-29T23:47:00Z
-- **ID:** `DATA-CARREFOUR-CHANGOMAS-VITAL-001` · **Estado:** COMPLETADO — Carrefour, ChangoMás y Vital sincronizados con código 0 y estado `ok`.
-- **Objetivo recibido:** "bueno ahora que me mostras que falta carrefur, chango mas y vital actualizalos pideme el permiso para los tres supermercado como el anterior y pideme el permiso para realizar el commit y el push y guardalo en el handoff si necesitas otras autorizaciones tambien pidelas solo por ahora"
+- **Fecha y hora:** 2026-11-29T22:20:00-03:00 (ART) / 2026-11-30T01:20:00Z
+- **ID:** `FEAT-RADAR-ASSISTANT-001` · **Estado:** COMPLETADO Y REGISTRADO (Arquitectura y Decisión D31 acordadas con el usuario).
+- **Objetivo recibido:** "lo puedes guardar en las memorias del proyecto para que lo tengan en cuenta" (módulo independiente de Asistente Conversacional sin IA).
 - **Repositorio / rama:** `/home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios`, `main`
-- **HEAD local actual:** `eeedef0fcf9fd7228f85cc9bd9631bc3ba7ba42b`
+- **HEAD publicado:** `fda8cadd2cc11bee3ddd4d0c338af62513355c13` (en paridad con `origin/main`).
 
 ---
 
-## 1. Trabajo Realizado y Resultados
+## 1. Estado Consolidado del Sistema Publicado (`fda8cad`)
 
-1. **Carrefour (Hipermercado Neuquén Centro)**:
-   - 499 cotizaciones verificadas. Código 0 (82.2s). Estado `ok`, 0 errores, 4 avisos de presentación descartados legítimamente.
-2. **ChangoMás (HIPERChangoMás Perticone)**:
-   - 193 cotizaciones verificadas. Código 0 (177.8s). Estado `ok`, 0 errores, 3 avisos.
-3. **Vital Mayorista (Neuquén)**:
-   - 94 cotizaciones verificadas. Código 0 (92.2s). Estado `ok`, 0 errores, 1 aviso.
-4. **Estado Consolidado del Catálogo de Neuquén**:
-   - **9 cadenas operativas en ✅ OK, 0 en error, 0 en parcial**.
-   - Catálogo activo: **18.736 productos / 19.993 cotizaciones**.
-   - Histórico acumulado: **252.496 cotizaciones gzip** (verificado con `gzip -t`, combinando de forma append-only ejecuciones locales y de nube sin pérdidas).
-   - Paridad total entre `src/data/live-prices.json`, `public/data/live-prices.json` y `dist/data/live-prices.json`.
+- **9 cadenas operativas en ✅ OK, 0 en error, 0 en parcial**.
+- **Catálogo activo ([live-prices.json](file:///home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios/src/data/live-prices.json)):** **18.736 productos / 19.993 cotizaciones vigentes**.
+- **Histórico acumulado ([price-history.json.gz](file:///home/rodrigo/Escritorio/ANTIGRAVITY/radar-precios/src/data/price-history.json.gz)):** **252.496 cotizaciones append-only** verificadas con `gzip -t`.
+- **Pipeline y CI:** Reintentos exponenciales centralizados (`request_with_retry`), saneamiento numérico (`valid_price`), pre-commit de integridad gzip/JSON, y supervisor Telegram con 5 tests unitarios.
+- **Pruebas:** Python 79/79 OK, Node 35/35 pass, `tsc --noEmit` código 0, build Vite código 0.
 
 ---
 
-## 2. Evidencia de Pruebas
+## 2. Definición del Módulo Radar Assistant (Decisión D31)
 
-- Python tests: **79/79 OK**.
-- Node.js tests: **35/35 pass**.
-- TypeScript (`tsc --noEmit`): **Código 0**.
-- Build Vite: **OK (15.44s)**.
-- Integridad gzip y paridad: **OK**.
-- Reporte Telegram: `dry-run` verificado con mensaje de éxito completo para las 9 cadenas.
+Se acordó y documentó la creación de un **asistente conversacional basado en reglas (0 tokens de IA)** como un **módulo independiente y desacoplado** dentro de la arquitectura modular del proyecto:
+
+### Estructura modular (`src/modules/assistant/`):
+```
+src/modules/assistant/
+├── components/
+│   ├── ChatWidget.tsx         # Botón flotante y ventana de chat
+│   ├── ChatMessage.tsx        # Burbuja de mensaje
+│   └── ProductResultCard.tsx  # Tarjeta resumida con precio del súper ganador
+├── core/
+│   ├── intentParser.ts        # Parser de intenciones (regex/palabras clave)
+│   ├── sessionMemory.ts       # Memoria de sesión para repreguntas contextuales ("¿Y en Coto?")
+│   └── responseBuilder.ts     # Generador de respuestas deterministas con datos reales
+├── nlp/
+│   ├── fuzzyMatcher.ts        # Búsqueda aproximada (tolerancia a errores ortográficos)
+│   └── synonyms.json          # Diccionario de equivalencias y modismos argentinos
+└── index.ts                   # Exportación limpia del widget
+```
+
+### Características clave:
+1. **0 Tokens / 0 Costo:** Sin consumo de LLMs ni APIs de pago; ejecuta puramente en el cliente.
+2. **Desacoplamiento total:** Si se incluye `<ChatWidget />`, se activa; si se quita, la app funciona idéntica. No altera el buscador tradicional.
+3. **Fases de implementación:** Nivel 1 (búsqueda y ofertas básicas), Nivel 2 (filtros y comparaciones), Nivel 3 (memoria contextual y sinónimos).
 
 ---
 
-## 3. Próximo Paso (Pendiente de Autorización del Usuario)
+## 3. Próximo Paso
+- Cuando el usuario lo indique, iniciar la **Fase 1** del módulo `assistant` (creación del parser de intenciones, sinónimos y tests unitarios) o continuar con las tareas de modularización progresiva de la Etapa 9.
 
-- El usuario solicitó explícitamente: *"pideme el permiso para realizar el commit y el push y guardalo en el handoff si necesitas otras autorizaciones tambien pidelas solo por ahora"*.
-- **Acción requerida del usuario:** Autorizar la ejecución de `git add`, `git commit` y `git push origin main`.
 

@@ -49,6 +49,7 @@
 - [ ] **Etapa 7 — Auditoría de seguridad y respaldos** (secrets, RLS, rotación de tokens).
 - [ ] **Etapa 8 — Pruebas de extremo a extremo** (recorrido precio → usuario).
 - [ ] **Etapa 9 — Arquitectura modular progresiva**.
+  - [ ] **FEAT-RADAR-ASSISTANT-001**: Módulo independiente de Asistente Conversacional sin IA (`src/modules/assistant/` con `ChatWidget`, `intentParser`, `synonyms.json`, `sessionMemory`, 0 tokens). Ver Decisión D31.
 - [ ] **Etapa 10 — Histórico fuera del bundle / fetch lazy** (bundle 12,5 MB, live-prices 13,6 MB).
 - [ ] **Etapas 11-14 — Data Science, ML y plataforma de inteligencia** (solo cuando esté justificado).
 - [x] **Sincronizar origin/main con el local** — fast-forward `39e7a25..94878f0` (28-11).

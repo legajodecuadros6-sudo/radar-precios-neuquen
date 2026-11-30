@@ -86,3 +86,11 @@ La orden actual del usuario autoriza publicar únicamente CI-GIT-SAFE-001, super
 
 ## D30 — Preferencia de organización del usuario
 No crear radar-precios-estudio/ ni las carpetas ejercicios/notebooks/datos_de_prueba/informes para el curso. El usuario descartó esa propuesta conceptual para evitar confusión. No se creó ninguna; modularización pendiente y por partes cuando corresponda.
+
+## D31 — Asistente Conversacional sin IA como Módulo Independiente (Radar Assistant) (2026-11-29T22:20:00-03:00)
+Decisión acordada con el usuario: Incorporar un buscador conversacional / chatbot basado en reglas (0 tokens de IA, sin costos de APIs externas) dentro de la arquitectura modular del proyecto.
+- **Ubicación modular:** Se implementará como un módulo desacoplado e independiente en `src/modules/assistant/` (subcarpetas `components/`, `core/`, `nlp/`).
+- **Tecnologías:** Fuzzy Search (búsqueda aproximada tolerante a errores de tipeo), detección de intención (`intentParser` basado en reglas/regex), diccionario de sinónimos locales/argentinos (`synonyms.json`), memoria de sesión (`sessionStorage`/React state para preguntas contextuales tipo "¿Y en Coto?"), y generador de respuestas amigables (`responseBuilder`).
+- **Integración limpia:** Interfaz mediante un widget flotante en la esquina inferior derecha (`ChatWidget.tsx`) que consume el catálogo existente sin alterar el funcionamiento del buscador tradicional ni acoplarse con la lógica central.
+- **Fases:** Implementación progresiva en 3 niveles (Básico: búsqueda directa; Intermedio: filtros por súper y promociones; Avanzado: memoria de contexto y sinónimos). No iniciar hasta que el usuario solicite la ejecución de la fase correspondiente.
+

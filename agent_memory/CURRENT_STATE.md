@@ -27,11 +27,13 @@
 - Suite de pruebas unitarias para Telegram (`tests/test_notify_telegram.py`, 5 tests).
 
 ## Pendientes
-- Autorización del usuario para ejecutar `git add`, `git commit` y `git push origin main`.
-- Primer run en GitHub Actions para verificar workflow con los checks de integridad y supervisor.
+- Primer run en GitHub Actions para verificar workflow con los checks de integridad y supervisor (cron o dispatch).
 - Decisión Supabase (reactivar escritura o retirar código residual).
-- E2E y modularización progresiva.
+- E2E y arquitectura modular progresiva.
+- **Iniciativa Radar Assistant (FEAT-RADAR-ASSISTANT-001):** Asistente conversacional basado en reglas sin IA (0 tokens) como módulo aislado en `src/modules/assistant/` (Decisión D31).
 
 ## Respaldo y memoria
-- Archivo histórico: `agent_memory/history/2026-11-29_2047_Antigravity_Gemini_DATA-CARREFOUR-CHANGOMAS-VITAL-001.md`.
+- Archivo histórico: `agent_memory/history/2026-11-29_2220_Antigravity_Gemini_RADAR-ASSISTANT-DECISION-001.md`.
+- Último commit publicado: `fda8cad` (main).
+
 
