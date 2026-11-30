@@ -8,8 +8,10 @@ Diseñado para ejecutarse al final del workflow de GitHub Actions.
 import os
 import sys
 import json
+import time
 import urllib.request
 import urllib.parse
+import urllib.error
 from datetime import datetime, timezone, timedelta
 
 def format_date_arg(iso_str):
@@ -35,8 +37,20 @@ def observation_is_usable(observation):
     return str(observation.get('source_url') or '').startswith('https://')
 
 def build_report():
+    workflow_status = os.environ.get('WORKFLOW_STATUS', '').lower()
+    run_url = os.environ.get('GITHUB_RUN_URL', '')
+    url_footer = f"\n🔗 [Ver ejecución en GitHub Actions]({run_url})" if run_url else ""
+
     catalog_path = 'src/data/live-prices.json'
     if not os.path.exists(catalog_path):
+        if workflow_status in ('failure', 'cancelled'):
+            return (
+                f"🚨 *Radar de Precios Neuquén — Alerta de Supervisor*\n"
+                f"⚠️ *Falla crítica en el workflow de GitHub Actions*\n\n"
+                f"El job finalizó con estado *{workflow_status.upper()}* antes de generar o actualizar el catálogo.\n"
+                f"Revisar el registro de pruebas o compilación."
+                + url_footer
+            )
         return "⚠️ Error: No se encontró el archivo del catálogo (live-prices.json)."
 
     try:
@@ -142,7 +156,7 @@ def build_report():
 
     return report
 
-def send_telegram(token, chat_id, message):
+def send_telegram(token, chat_id, message, max_retries=3, backoff_factor=1.0):
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {
         'chat_id': chat_id,
@@ -153,9 +167,30 @@ def send_telegram(token, chat_id, message):
     data = json.dumps(payload).encode('utf-8')
     req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'})
     
-    with urllib.request.urlopen(req, timeout=15) as res:
-        res_data = json.loads(res.read().decode('utf-8'))
-        return res_data.get('ok', False)
+    last_err = None
+    for attempt in range(max_retries):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as res:
+                res_data = json.loads(res.read().decode('utf-8'))
+                return res_data.get('ok', False)
+        except urllib.error.HTTPError as err:
+            last_err = err
+            # 429 = Rate limit en Telegram; 500, 502, 503, 504 = transitorios
+            if err.code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
+                sleep_time = backoff_factor * (2 ** attempt)
+                time.sleep(sleep_time)
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionResetError, OSError) as err:
+            last_err = err
+            if attempt < max_retries - 1:
+                sleep_time = backoff_factor * (2 ** attempt)
+                time.sleep(sleep_time)
+                continue
+            raise
+    if last_err:
+        raise last_err
+    return False
 
 def main():
     token = os.environ.get('TELEGRAM_BOT_TOKEN')

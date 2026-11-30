@@ -57,3 +57,32 @@ La solicitud explícita del 26/11/2026 reemplaza la orden anterior de mantener a
 
 ## 2026-11-27T00:16:37.314878-03:00 — AUDIT-ARCH-GAMMA-001
 Aclaración documental, sin decisión de migración: describir JSON/gzip como almacenamiento operativo versionado en GitHub; Supabase/PostgreSQL como base complementaria de carga anterior y lectura opcional configurada. No atribuir la actualización diaria a PostgreSQL. Auditoría de solo lectura de arquitectura: workflow vigente guarda src/data/live-prices.json, src/data/price-history.json.gz y src/data/sources.json mediante commit/push. No ejecuta SQL ni escribe Supabase. scripts/build-history.mjs copia catálogo a public/data/live-prices.json y genera public/history-summary.json; historyService.ts carga ese resumen. productService.ts obtiene primero el JSON estático y, si está configurado, consulta products, price_observations y supermarkets de Supabase para fusionarlos. La canasta se guarda en localStorage. Supabase REST configurado: products=7, supermarkets=15, price_observations=14, price_history=0; última updated_at de price_observations=2026-10-27T01:14:06.469018+00:00. No se ejecutó migración ni se modificaron tablas. Bundle público index-scbEOoFa.js incluye la configuración del mismo proyecto Supabase y carga catálogo/resumen estáticos. Código remoto f4aef4130790287d96092b8bdc217e9bc00aac52 (2026-11-27T01:44:54Z): workflow, productService, build-history e historyService idénticos al checkout local. 
+
+## D25 — PIPE-OPT-001: Resiliencia de red con backoff exponencial y sanidad de cotizaciones numéricas (28-11-2026)
+- **Reintentos centralizados (`request_with_retry`)**: todas las llamadas HTTP de los 9 colectores (Coto, Jumbo, Carrefour, ChangoMás, Vital, Yaguar, La Anónima, Makro, Cooperativa Obrera) fueron migradas a `request_with_retry()`. Implementa reintentos con backoff exponencial ante códigos 429, 500, 502, 503, 504 y fallos de conexión transitorios (`URLError`, timeouts). Los errores terminales (404, etc.) fallan de inmediato sin demoras innecesarias.
+- **Sanidad de cotizaciones (`valid_price`)**: toda cotización numérica entrante se valida contra límites razonables de consumo minorista/mayorista ($0.50 ≤ precio ≤ $5.000.000,00). Cualquier valor fuera de rango, no positivo o anómalo levanta `ValueError` y se descarta con trazabilidad limpia, impidiendo la contaminación del histórico o catálogo por errores de decimales o promociones de centavos.
+
+## D26 — GHA-SUPERVISOR-STAB-001: Estabilización de GitHub Actions como supervisor nativo (28-11-2026)
+- **Validación de integridad pre-commit**: antes de realizar commit/push de datos diarios en CI, se verifica la integridad del archivo comprimido (`gzip -t src/data/price-history.json.gz`) y la estructura de claves mínimas en `live-prices.json`. Si hubiera corrupción, el paso falla abortando el push para proteger el repositorio.
+- **Push resiliente con rebase**: `git pull --rebase origin main || true` antes de `git push` para mitigar rechazos por desfasajes concurrentes.
+- **Supervisor Telegram tolerante a fallos**: `notify_telegram.py` implementa reintentos automáticos con backoff ante rate limits (429) o microcortes de Telegram API. Además, recibe `WORKFLOW_STATUS` (`${{ job.status }}`) para reportar alertas críticas inmediatas si el pipeline falla en fases previas al sync (tests/build).
+- **Diagnóstico preservado en CI**: paso `actions/upload-artifact@v4` (`retention-days: 7`) almacena `src/data/sources.json` tras cada corrida, garantizando trazabilidad y diagnóstico con 1 click.
+
+
+## BASELINE-SAFE-001 — Respaldo, pruebas y recuperación antes de cambiar
+Regla aceptada explícitamente por el usuario: cada cambio debe tener respaldo, pruebas y forma comprobada de volver atrás. Se estableció el punto de partida sin modificar código/datos/producción y se demostró recuperación local. Cambios siguientes aislados y reversibles; no aplicar si no se puede demostrar recuperación. Revertir código no autoriza reemplazar un histórico con observaciones nuevas por uno anterior. No incluye autorización de deploy, rerun, scraping, migración ni reactivación de n8n.
+
+
+## D27 — PUBLISH-SAFE-001: publicación selectiva autorizada y comprobada (2026-11-28T22:05:46.755140-03:00)
+El usuario autorizó «si ya es seguro publicalos». Se publicó 60bec32 con solo scraper y sus pruebas, previa validación del candidato exacto y reversión local del commit sin datos. Se excluyó un fallback incidental que aceptaba ChangoMás sin nombre. CI/Telegram no se publican por fallos funcionales; la afirmación anterior D26 de rebase resiliente/alerta temprana completa queda corregida hasta nuevas pruebas. No se modifican esos archivos en este bloque. Memoria/respaldos privados excluidos del push. No incluye autorización de reactivar n8n ni de nuevas recuperaciones/precios/migraciones. Vercel por integración Git completó el despliegue; web/datos intactos.
+
+
+## D28 — CI-GIT-SAFE-001 (2026-11-28T22:18:55.298338-03:00): fallo seguro ante main concurrente
+Corrección preparada localmente: fetch explícito, igualdad SHA de main/HEAD antes del commit y push sin fuerza. Reemplaza el rebase con error ignorado propuesto en D26; no reconciliar automáticamente catálogo/histórico. Artifact previo de tres salidas con run/attempt para recuperar tras revisar; disponibilidad depende de upload. No publicar aún. Pruebas 74 Python y rollback de delta local OK. Propuesta publicable selectiva excluye otros cambios previos de YAML/Telegram; no arrastrar memoria ni backups.
+
+
+## D29 — CI-GIT-PUBLISH-001 (2026-11-28T22:33:38.034290-03:00): publicación explícitamente autorizada
+La orden actual del usuario autoriza publicar únicamente CI-GIT-SAFE-001, supersediendo la espera de D28 para ese conjunto. Commit eeedef0fcf9fd7228f85cc9bd9631bc3ba7ba42b contiene workflow limpio y su test. No incluye las adiciones previas de WORKFLOW_STATUS/validación extra, notify, memoria o backups. Remoto y Vercel/web comprobados; primer run de Actions pendiente, sin dispatch. Resto de bloques queda pendiente.
+
+## D30 — Preferencia de organización del usuario
+No crear radar-precios-estudio/ ni las carpetas ejercicios/notebooks/datos_de_prueba/informes para el curso. El usuario descartó esa propuesta conceptual para evitar confusión. No se creó ninguna; modularización pendiente y por partes cuando corresponda.

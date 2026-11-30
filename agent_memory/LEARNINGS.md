@@ -80,3 +80,31 @@ La ayuda oficial de n8n 2 indica menú desplegable de publicación → Unpublish
 
 ## 2026-11-27T00:16:37.314878-03:00 — AUDIT-ARCH-GAMMA-001
 Para auditar el almacenamiento hay que distinguir esquema SQL, datos realmente presentes y ruta de ejecución. Generar sync_migration.sql no ejecuta ese SQL; sync_neuquen_prices.py es una ruta antigua y el workflow llama sync_verified_prices.py. Credenciales usadas solo en cabeceras del servicio original, nunca impresas ni guardadas en memoria. Auditoría de solo lectura de arquitectura: workflow vigente guarda src/data/live-prices.json, src/data/price-history.json.gz y src/data/sources.json mediante commit/push. No ejecuta SQL ni escribe Supabase. scripts/build-history.mjs copia catálogo a public/data/live-prices.json y genera public/history-summary.json; historyService.ts carga ese resumen. productService.ts obtiene primero el JSON estático y, si está configurado, consulta products, price_observations y supermarkets de Supabase para fusionarlos. La canasta se guarda en localStorage. Supabase REST configurado: products=7, supermarkets=15, price_observations=14, price_history=0; última updated_at de price_observations=2026-10-27T01:14:06.469018+00:00. No se ejecutó migración ni se modificaron tablas. Bundle público index-scbEOoFa.js incluye la configuración del mismo proyecto Supabase y carga catálogo/resumen estáticos. Código remoto f4aef4130790287d96092b8bdc217e9bc00aac52 (2026-11-27T01:44:54Z): workflow, productService, build-history e historyService idénticos al checkout local. Catálogo Vercel observado: 12.808 productos, 13.834 observaciones, last_attempt 2026-11-27T01:36:28.525472+00:00. Conteos totales no equivalen a precios utilizables/vigentes. Local: 12.806 productos, 13.831 observaciones y 182.069 históricos gzip. No confundir copia antigua del curso con checkout canónico.
+
+
+## BASELINE-SAFE-001 — Recuperación verificada en copia
+El bundle Git no guarda modificaciones sin commit ni archivos nuevos; se complementó con tar del árbol real, parches y manifiesto SHA-256. npm build regenera metadata y datos públicos: se probó solamente en copia restaurada, con dependencias restauradas, sin .env y con conexiones bloqueadas. Se obtuvieron 71 tests Python, 35 subtests Node, TypeScript/build OK y paridad del catálogo. El agregador Node inicial contó cuatro archivos; los 35 subtests se verificaron con ejecuciones individuales, sin asumir la causa del reporte. Fuente de verdad de recuperación: hashes/archivos y logs, no la mera existencia del backup. Una copia sana a nivel de integridad puede conservar datos partial/403; rollback local no acredita rollback de producción.
+
+
+## PUBLISH-SAFE-001 — 2026-11-28T22:05:46.755140-03:00
+- Probar el árbol exacto que se va a publicar: la baseline de 71 Python incluía test_notify pendiente; el commit selectivo tiene 66. No atribuirle cinco pruebas que no contiene.
+- Un checkout normal contiene live-prices.json; revisar WORKFLOW_STATUS solo cuando falta ese archivo no detecta la mayoría de los fallos tempranos. El fallo de sync con continue-on-error tampoco se representa simplemente con job.status. Referencia oficial consultada: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts .
+- No llamar resiliente a git pull --rebase origin main || true: suprime el fallo original y no demuestra reconciliación de observaciones concurrentes.
+- Reintentar sendMessage después de una respuesta perdida puede duplicar avisos; falta respetar retry_after (https://core.telegram.org/bots/api#responseparameters) y definir deduplicación. No publicado en este bloque.
+- Fallback product.get('productName') or '' introducía aceptación de EAN sin nombre cuando también faltaba sku.name; conservar la expresión anterior evita esa regresión y se probó sin persistir nuevos datos.
+- git revert --no-commit 60bec323c37b60330c8dccc733d31fb0cbbeb7d8 en un clon restauró exactamente el árbol del padre sin tocar catálogo/histórico: prueba de rollback de este commit de código, no de recuperación remota de datos.
+- NODE_OPTIONS requiere citar rutas con espacios en el valor de --require; un guard mal citado falla antes de ejecutar el build. Se corrigió solo el comando, logs del fallo conservados.
+
+
+## CI-GIT-SAFE-001 — 2026-11-28T22:18:55.298338-03:00
+- prebuild reescribe branches.json, versionado y fuera del commit de datos; un pull --rebase estricto puede fallar por cambios sin preparar aun sin divergencia. No resolver con autostash/reset que oculten o mezclen estado.
+- Comparar FETCH_HEAD con HEAD antes del commit funciona con checkout shallow y evita publicar sobre otra base; una carrera posterior sigue protegida por push sin fuerza. Comprobado con Git bare locales y hook pre-push que adelanta remoto.
+- Fuente oficial de reglas de push/fast-forward: https://git-scm.com/docs/git-push ; fetch y FETCH_HEAD: https://git-scm.com/docs/git-fetch .
+- Artifact puede conservar varias salidas y tener retención configurada: https://docs.github.com/en/actions/tutorials/store-and-share-data . Orden/configuración probados, no el upload real. Identificar run/attempt evita reutilizar nombre en reejecuciones. No sustituye respaldos ni garantiza recuperación ante cancelación/plataforma.
+- Tests del bloque real YAML con GIT_ALLOW_PROTOCOL=file permiten validar rechazo, carreras y preservación de histórico sin conectar a GitHub. Nuevo test requiere solo stdlib y Git; PyYAML se usó únicamente para chequeo local, no se añadió como dependencia.
+
+
+## CI-GIT-PUBLISH-001 — 2026-11-28T22:33:38.034290-03:00
+Se puede preservar el YAML de trabajo con cambios previos mientras se publica el subconjunto revisado usando git apply --cached del parche exacto. Se verificaron blobs/nombres/árbol del índice y commit; solo dos archivos. Tras commit quedan visibles únicamente los dos hunks de YAML no publicados. No usar add -A para cerrar pendientes privados.
+Vercel SUCCESS/HTTP 200 y workflow active prueban despliegue/disponibilidad/configuración, no el primer run del scraper ni upload del artifact. El push no inicia este workflow, cuyo on sigue schedule/workflow_dispatch.
+El revert --no-commit de eeedef0fcf9fd7228f85cc9bd9631bc3ba7ba42b en clon restauró árbol exacto al padre manteniendo datos. No equivale a un rollback remoto ejecutado.

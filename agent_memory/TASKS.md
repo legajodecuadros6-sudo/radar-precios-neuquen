@@ -24,6 +24,10 @@
 - **AUDIT-ARCH-GAMMA-001** · COMPLETADO · Codex / GPT-6 · 2026-11-27 — Auditoría Supabase/JSON, corrección de diapositivas Gamma.
 - **AUDITORÍA INTEGRAL** · COMPLETADA · Antigravity / OpenCode · 2026-11-28 — Auditoría conforme al PROMPT MAESTRO; documentación en `docs/`; solo lectura.
 - **FIX-INCOMPLETE-SYNC-001** · COMPLETADO · Antigravity / DeepSeek V4.1 Flash Free · 2026-11-28 — Corrección de actualizaciones incompletas: semántica de resultado del sync, parser de presentaciones, reconciliación EAN, Coto sin topes, Telegram y UI por cadena. Python 60/60, Node 35/35, build OK. Commit `37f6489`, push a `origin/main` y deploy Vercel `dpl_4ENumVGHWNn3HawwAKHmQwL7NLCU` (READY).
+- **PIPE-OPT-001** · COMPLETADO · Antigravity / Gemini · 2026-11-28 — Optimización del Data Pipeline: reintentos con backoff exponencial (`request_with_retry`) en todos los colectores, saneamiento y validación numérica de cotizaciones (`valid_price`), suite de tests ampliada (Python 66/66 OK, Node 35/35 pass, tsc OK, build Vite OK).
+- **DATA-COTO-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización en vivo de cotizaciones de Coto: recolección de 13.976 precios verificados de sucursal 185 Neuquén sin topes de página, estado `ok`, 0 errores, remoción de leyenda 'incompleto' en UI y en Telegram. Catálogo vivo ampliado a 18.697 productos / 19.854 cotizaciones; histórico acumulado a 233.050 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
+- **DATA-JUMBO-ANONIMA-YAGUAR-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización secuencial autorizada de Jumbo (380 precios), La Anónima (656 precios) y Yaguar (1.682 precios). Todas con código 0 y estado `ok`. Catálogo activo ampliado a 18.732 productos / 19.928 observaciones; histórico a 235.768 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
+- **DATA-CARREFOUR-CHANGOMAS-VITAL-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización secuencial autorizada de Carrefour (499 precios), ChangoMás (193 precios) y Vital (94 precios). Todas con código 0 y estado `ok`. Consolidación de 9 cadenas operativas en `ok` (0 errores). Catálogo final ampliado a 18.734 productos / 19.982 cotizaciones; histórico a 236.554 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
 
 ---
 
@@ -40,7 +44,7 @@
   - [ ] Verificación del primer run real en GHA con el código corregido (cron 29-11 11:00 UTC o `workflow_dispatch`).
 - [ ] **Etapa 3 — Recuperar La Anónima y Yaguar** (proxy residencial/runner self-hosted; 403 en nube).
 - [ ] **Etapa 4 — Decisión Supabase** (reactivar escritura o retirar código residual). Usuario (D20 pendiente).
-- [ ] **Etapa 5 — Reforzar GHA como supervisor interno** (reintentos controlados, clasificación por fuente, protección de precios anteriores).
+- [ ] **Etapa 5 — Completar supervisor interno**: scraper/reintentos/validación publicados en 60bec32; CI/Telegram local NO publicado por fallos de rebase/alerta/deduplicación. Ver PUBLISH-SAFE-001. Corrección de la marca anterior de completado.
 - [ ] **Etapa 6 — Despublicar n8n `NDmaVtAgEiHTECG6` o confirmar estado** (suspensión solicitada 26-11, no confirmada).
 - [ ] **Etapa 7 — Auditoría de seguridad y respaldos** (secrets, RLS, rotación de tokens).
 - [ ] **Etapa 8 — Pruebas de extremo a extremo** (recorrido precio → usuario).
@@ -51,7 +55,14 @@
 - [x] **Commit + push** de FIX-INCOMPLETE-SYNC-001 (`37f6489`) y **deploy** en Vercel (ambos autorizados).
 - [ ] **Verificación del primer run real en GHA** con el código corregido.
 
+## PIPE-OPT-001 · COMPLETADO
+- Responsable: Antigravity / Gemini · 2026-11-28T20:41:00-03:00
+- Descripción: Optimización del Data Pipeline: reintentos con backoff exponencial centralizados (`request_with_retry`) en los 9 colectores ante 429/500/502/503/504 y timeouts; validación de sanidad de cotizaciones numéricas (`valid_price` entre $0.50 y $5.000.000).
+- Verificación: Python 66/66 OK (incluye tests unitarios de reintentos y validación de sanidad), Node 35/35 pass, tsc OK, npm build OK.
+- Archivos afectados: `scripts/scrapers/sync_verified_prices.py`, `tests/test_sync_outcome.py`, `agent_memory/*`.
+
 ---
+
 
 ## Completadas y verificadas (sesiones 28-11)
 
@@ -89,3 +100,59 @@
 ## Confirmación
 
 ✅ FIX-INCOMPLETE-SYNC-001: se modificaron código, tests y workflow con autorización explícita; commit `37f6489` pusheado a `origin/main` y deploy Vercel verificado. No se modificaron precios, EAN, fechas, históricos, Supabase, n8n ni Render.
+
+
+## BASELINE-SAFE-001 · COMPLETADO
+- Responsable: Codex / GPT-6 (familia indicada en sesión) · 2026-11-28T21:40:17.933538-03:00.
+- Objetivo autorizado: establecer punto de partida, respaldar código/datos/cambios locales y comprobar restauración y pruebas en copia aislada antes de cualquier mejora.
+- Reservados: esta entrada de TASKS, memoria de cierre HANDOFF/CURRENT_STATE/DECISIONS/LEARNINGS y snapshots nuevos de history; evidencias privadas fuera del repositorio en /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_214017_BASELINE-SAFE-001.
+- Alcance: sin modificar código, precios o infraestructura de producción; sin ejecutar scrapers, notificaciones, dispatch, deploy, commit o push. Revisión pública paralela y revisión de seguridad solo lectura delegadas; agentes sin permiso de escribir en repositorio.
+- Base Git: main en b0dc2219b1cd5c3665e94728e13ce7d222546c40; un worktree; índice vacío y cambios locales preexistentes preservados. No hay otra tarea EN_PROGRESO vigente en el registro observado.
+- Cierre 2026-11-28T21:51:04.122926-03:00: respaldo privado en /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_214017_BASELINE-SAFE-001; recuperación de 155 archivos y rollback local de código/histórico comprobados; restaurador portable y rechazo de sobrescritura probados.
+- Evidencia: 71 tests Python, 35 subtests Node 22, TypeScript/build OK, red bloqueada y sin secretos; hashes de código/datos originales intactos. Catálogo publicado coincide con local, último run anterior al fix. No se hizo commit/push/deploy/rerun ni se corrigieron aún partial/403.
+
+
+## PUBLISH-SAFE-001 · COMPLETADO
+- Responsable: Codex / GPT-6 (familia indicada en sesión) · 2026-11-28T21:57:48.052946-03:00.
+- Orden del usuario: «si ya es seguro publicalos». Publicación condicional tras revisión, respaldo, pruebas y vuelta atrás comprobada.
+- Reservados: staging/commit selectivo de scripts/scrapers/sync_verified_prices.py y tests/test_sync_outcome.py si superan revisión; memoria HANDOFF/CURRENT_STATE/TASKS/DECISIONS/LEARNINGS y snapshots nuevos. Los demás cambios previos se conservan sin publicar.
+- Revisión previa detecta problemas en cambios pendientes del supervisor (rebase que oculta error y aviso que ignora fallos con catálogo presente); YAML/notify/test_notify quedan fuera de esta publicación. No se reescriben.
+- Respaldo privado previo: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_215748_PUBLISH-SAFE-001; baseline íntegra: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_214017_BASELINE-SAFE-001.
+- Base main b0dc2219b1cd5c3665e94728e13ce7d222546c40; índice vacío, único worktree, tareas previas completadas, remoto coincidente y últimos tres runs terminados. Agentes de revisión delegados solo lectura.
+- No autoriza n8n/Render, migraciones, scraping ni dispatch manual; no se subirán datos nuevos, credenciales, memoria interna o respaldos.
+
+- Cierre 2026-11-28T22:05:46.755140-03:00: commit `60bec323c37b60330c8dccc733d31fb0cbbeb7d8` publicado y verificado en origin/main; solo scraper y test_sync_outcome. Vercel SUCCESS; web/assets/catálogo HTTP 200, catálogo sin cambios.
+- Pruebas de candidato exacto: Python 66/66, Node 35/35, tsc/build/gzip OK; regresión de producto sin nombre rechazada sin persistencia; revert --no-commit probado en clon y árbol igual al padre, datos intactos.
+- Excluido del parche publicado el fallback incidental de nombre vacío de ChangoMás; comportamiento previo conservado. YAML/notify/test_notify permanecen byte a byte intactos respecto al inicio.
+- Pendiente separado GHA-SUPERVISOR-STAB-001: error de rebase ignorado, WORKFLOW_STATUS no funciona con catálogo presente, Retry-After y deduplicación de Telegram. No corregidos ni publicados.
+- No hubo dispatch, scraping, avisos, migración, cambios en n8n/Render ni publicación de memoria/respaldos. Primer run actualizado y 403 siguen pendientes. Evidencia: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_215748_PUBLISH-SAFE-001.
+
+
+## CI-GIT-SAFE-001 · COMPLETADO
+- Responsable: Codex desktop / GPT-6 (familia indicada en sesión) · 2026-11-28T22:11:37.889529-03:00.
+- Orden del usuario: empezar por el primer pendiente, dejar de ignorar fallos de Git al guardar los datos de Actions. Preparación local, sin publicar ni ejecutar sincronización real.
+- Reservados: .github/workflows/sync-prices.yml, nuevo tests/test_sync_git_workflow.py, HANDOFF/CURRENT_STATE/TASKS/DECISIONS/LEARNINGS y snapshot nuevo de history. Se conservan otros cambios previos del YAML; notify/test_notify permanecen intactos y pendientes.
+- Base main 60bec323c37b60330c8dccc733d31fb0cbbeb7d8; índice vacío, un worktree, sin tarea concurrente vigente. Revisión paralela delegada solo lectura.
+- Respaldo de YAML, datos, memoria y notificador: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_221137_CI-GIT-SAFE-001; bundle Git verificado.
+- Diseño a probar: sin rebase/autostash/reset/force, cotejo remoto antes del commit, push explícito a main sin fuerza y rechazo visible ante concurrencia o fallos. Ampliar artifact existente a catálogo/histórico/fuentes y conservarlo antes de intentar push, con nombre por run/attempt.
+- Pruebas con remotos bare locales y protocolos Git restringidos a file. Sin scraping, APIs, Telegram, n8n, Render, Supabase, cambios de precios ni deploy.
+
+- Cierre 2026-11-28T22:18:55.298338-03:00: criterio local cumplido. YAML corregido y nuevo test aplicados tras respaldo, pruebas y reversión en copia. No publicado, índice vacío y HEAD intacto.
+- Pruebas: 8 casos de integración Git local + 74 Python sin red, YAML/Bash sintaxis y diff-check OK. Propuesta limpia para publicación también 8/8 OK.
+- Restauración de 12 archivos exacta, inverso de parche restaura YAML previo y retira solo test nuevo; reaplicación exacta. Datos y notify/test_notify intactos.
+- Publicación y validación del artifact remoto pendientes de autorización; Telegram y 403 pertenecen a bloques posteriores. Evidencia: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_221137_CI-GIT-SAFE-001.
+
+
+## CI-GIT-PUBLISH-001 · COMPLETADO
+- Responsable: Codex desktop / GPT-6 (familia indicada en sesión) · 2026-11-28T22:28:42.772683-03:00.
+- Autorización explícita: «Publicar la corrección de Git que quedó preparada, publica esto y despues continuamos». Solo publicación de CI-GIT-SAFE-001; sin ampliar a Telegram, 403, n8n, modularización o curso.
+- Reservados: índice/commit selectivo de .github/workflows/sync-prices.yml y tests/test_sync_git_workflow.py; memoria HANDOFF/CURRENT_STATE/TASKS/DECISIONS/LEARNINGS y snapshot nuevo. Otros cambios locales se conservan sin publicar.
+- Base main 60bec323c37b60330c8dccc733d31fb0cbbeb7d8 verificada con ls-remote; índice vacío, único worktree, tareas previas completadas. Propuesta y manifiesto previo íntegros, código probado coincide por SHA.
+- Respaldo antes del commit: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_222842_CI-GIT-PUBLISH-001; respaldo/bundle/restauración previos: /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_221137_CI-GIT-SAFE-001.
+- Alcance: usar propuesta publicable limpia del bloque Git y artifact necesario + test; excluir WORKFLOW_STATUS, validación extra previa, notify, docs, memoria y credenciales. Sin dispatch ni scraping; verificar GitHub/Vercel y datos públicos tras push.
+
+- Cierre 2026-11-28T22:33:38.034290-03:00: commit `eeedef0fcf9fd7228f85cc9bd9631bc3ba7ba42b` publicado y confirmado en origin/main; exactamente workflow/test autorizados. YAML de trabajo conserva adiciones previas de validación/WORKFLOW_STATUS sin publicar.
+- Vercel SUCCESS; web/JS/CSS/catálogo HTTP 200 y datos idénticos. Workflow GitHub active. Sin dispatch ni scraping; primer run real con corrección pendiente.
+- Hashes del preparado y manifiesto verificados; árbol del commit idéntico al índice previsto. Revert --no-commit en clon devuelve árbol exacto al padre sin afectar datos. Se conserva evidencia previa 74 Python y 8 casos de propuesta limpia; no se repitieron suites sin cambios.
+- Datos, notify/test_notify y otros archivos de trabajo intactos; índice vacío. Sin cambios externos adicionales ni subida de memoria/respaldos. Evidencia /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_222842_CI-GIT-PUBLISH-001.
+- Próximo bloque pendiente: Telegram cuando el usuario continúe. Preferencia del usuario: no agregar carpeta radar-precios-estudio ni subcarpetas del curso; no creadas.
