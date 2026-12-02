@@ -42,9 +42,9 @@
   },
   "la_anonima": {
     "status": "ok",
-    "last_attempt": "2026-11-29T23:25:24.761008+00:00",
-    "last_success": "2026-11-29T23:25:24.761008+00:00",
-    "message": "656 precios consultados en La Anónima · Paseo de la Patagonia.",
+    "last_attempt": "2026-12-02T00:36:21.176633+00:00",
+    "last_success": "2026-12-02T00:36:21.176633+00:00",
+    "message": "638 precios consultados en La Anónima · Paseo de la Patagonia.",
     "errors": [],
     "warnings": []
   },
@@ -66,8 +66,8 @@
   },
   "yaguar": {
     "status": "ok",
-    "last_attempt": "2026-11-29T23:26:58.340132+00:00",
-    "last_success": "2026-11-29T23:26:58.340132+00:00",
+    "last_attempt": "2026-12-02T00:38:24.205245+00:00",
+    "last_success": "2026-12-02T00:38:24.205245+00:00",
     "message": "1682 precios consultados en Yaguar Mayorista Neuquén.",
     "errors": [],
     "warnings": []

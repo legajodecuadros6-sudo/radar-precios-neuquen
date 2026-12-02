@@ -72,38 +72,6 @@
     "ecommerce_url": "https://www.jumbo.com.ar"
   },
   {
-    "id": "la_anonima_patagonia",
-    "supermarket_id": "la_anonima",
-    "name": "La Anónima · Paseo de la Patagonia",
-    "brand_name": "La Anónima",
-    "type": "minorista",
-    "address": "Antártida Argentina 1111",
-    "city": "Neuquén",
-    "postal_code": "8300",
-    "lat": -38.94662,
-    "lng": -68.07421,
-    "opening_hours": "Lun a Dom 9:00 a 21:30 hs",
-    "logo_color": "#2563eb",
-    "badge_bg": "bg-blue-50",
-    "badge_text": "La Anónima",
-    "has_ecommerce": true,
-    "ecommerce_url": "https://www.laanonima.com.ar"
-  },
-  {
-    "id": "yaguar_neuquen",
-    "supermarket_id": "yaguar",
-    "name": "Yaguar Mayorista Neuquén",
-    "brand_name": "Yaguar",
-    "type": "mayorista",
-    "address": "Félix San Martín 1550 (Ruta 22 colectora norte)",
-    "city": "Neuquén Capital",
-    "postal_code": "8300",
-    "lat": -38.9585,
-    "lng": -68.0425,
-    "has_ecommerce": true,
-    "ecommerce_url": "https://yaguar.com.ar/neuquen/"
-  },
-  {
     "id": "carrefour_centro",
     "supermarket_id": "carrefour",
     "name": "Carrefour Hipermercado Neuquén Centro",
@@ -138,5 +106,37 @@
     "badge_text": "ChangoMás",
     "has_ecommerce": true,
     "ecommerce_url": "https://www.masonline.com.ar"
+  },
+  {
+    "id": "la_anonima_patagonia",
+    "supermarket_id": "la_anonima",
+    "name": "La Anónima · Paseo de la Patagonia",
+    "brand_name": "La Anónima",
+    "type": "minorista",
+    "address": "Antártida Argentina 1111",
+    "city": "Neuquén",
+    "postal_code": "8300",
+    "lat": -38.94662,
+    "lng": -68.07421,
+    "opening_hours": "Lun a Dom 9:00 a 21:30 hs",
+    "logo_color": "#2563eb",
+    "badge_bg": "bg-blue-50",
+    "badge_text": "La Anónima",
+    "has_ecommerce": true,
+    "ecommerce_url": "https://www.laanonima.com.ar"
+  },
+  {
+    "id": "yaguar_neuquen",
+    "supermarket_id": "yaguar",
+    "name": "Yaguar Mayorista Neuquén",
+    "brand_name": "Yaguar",
+    "type": "mayorista",
+    "address": "Félix San Martín 1550 (Ruta 22 colectora norte)",
+    "city": "Neuquén Capital",
+    "postal_code": "8300",
+    "lat": -38.9585,
+    "lng": -68.0425,
+    "has_ecommerce": true,
+    "ecommerce_url": "https://yaguar.com.ar/neuquen/"
   }
 ]
