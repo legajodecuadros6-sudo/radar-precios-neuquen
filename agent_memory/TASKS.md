@@ -2,7 +2,7 @@
 
 **Convención:** `[ ]` pendiente · `[~]` en progreso · `[x]` completada y verificada (con evidencia).
 **Regla:** no marcar `[x]` sin verificación real (código corrido, test verde, o comprobación directa).
-**Última actualización:** 2026-11-28T19:32:38-03:00 · **Responsable:** Antigravity (OpenCode, nemotron-3.5-super-vl-free)
+**Última actualización:** 2026-12-03T20:04:00-03:00 · **Responsable:** Antigravity (Gemini)
 
 ---
 
@@ -28,6 +28,8 @@
 - **DATA-COTO-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización en vivo de cotizaciones de Coto: recolección de 13.976 precios verificados de sucursal 185 Neuquén sin topes de página, estado `ok`, 0 errores, remoción de leyenda 'incompleto' en UI y en Telegram. Catálogo vivo ampliado a 18.697 productos / 19.854 cotizaciones; histórico acumulado a 233.050 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
 - **DATA-JUMBO-ANONIMA-YAGUAR-SYNC-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización secuencial autorizada de Jumbo (380 precios), La Anónima (656 precios) y Yaguar (1.682 precios). Todas con código 0 y estado `ok`. Catálogo activo ampliado a 18.732 productos / 19.928 observaciones; histórico a 235.768 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
 - **DATA-CARREFOUR-CHANGOMAS-VITAL-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización secuencial autorizada de Carrefour (499 precios), ChangoMás (193 precios) y Vital (94 precios). Todas con código 0 y estado `ok`. Consolidación de 9 cadenas operativas en `ok` (0 errores). Catálogo final ampliado a 18.734 productos / 19.982 cotizaciones; histórico a 236.554 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
+- **DATA-ANONIMA-YAGUAR-SYNC-002** · COMPLETADO · Antigravity / Claude Opus 5.5 · 2026-12-01 — Sincronización autorizada de La Anónima (638 precios, `ok`) y Yaguar (1.682 precios, `ok`), reconciliada sin pérdidas con GHA `1e904d4` en `8e36309` (270.754 históricos).
+- **DATA-YAG-ANON-MAKRO-SYNC-003** · COMPLETADO · Antigravity / Gemini (familia Gemini 4 Carbon) · 2026-12-03 — Sincronización secuencial autorizada de Yaguar (1.682 precios, `ok`), La Anónima (636 precios, `ok`) y verificación de Makro (`error`: lista semanal 26/11–02/12 vencida en web oficial, 36 observaciones preservadas). Reconciliación sin pérdidas con GHA `014e19f` y `c4a5a99`: 18.834 productos, 20.145 observaciones y 304.896 históricos gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK (`d7bd812`).
 
 ---
 
@@ -157,3 +159,16 @@
 - Hashes del preparado y manifiesto verificados; árbol del commit idéntico al índice previsto. Revert --no-commit en clon devuelve árbol exacto al padre sin afectar datos. Se conserva evidencia previa 74 Python y 8 casos de propuesta limpia; no se repitieron suites sin cambios.
 - Datos, notify/test_notify y otros archivos de trabajo intactos; índice vacío. Sin cambios externos adicionales ni subida de memoria/respaldos. Evidencia /home/rodrigo/Escritorio/proyecto chat gpt curso IA /respaldos-radar/2026-11-28_222842_CI-GIT-PUBLISH-001.
 - Próximo bloque pendiente: Telegram cuando el usuario continúe. Preferencia del usuario: no agregar carpeta radar-precios-estudio ni subcarpetas del curso; no creadas.
+
+
+## DATA-YAG-ANON-MAKRO-SYNC-003 · COMPLETADO
+- Responsable: Antigravity / Gemini (familia Gemini 4 Carbon) · Inicio: 2026-12-03T20:04:00-03:00 · Cierre: 2026-12-03T20:39:00-03:00 (America/Argentina/Buenos_Aires).
+- Orden del usuario: actualizar secuencialmente los precios de Yaguar, La Anónima y Makro (con autorización previa de scraping), validar, publicar en GitHub/Vercel (autorizado) y registrar HANDOFF.
+- Archivos modificados: `src/data/live-prices.json`, `src/data/price-history.json.gz`, `src/data/sources.json`, `agent_memory/HANDOFF.md`, `agent_memory/CURRENT_STATE.md`, `agent_memory/TASKS.md`, `agent_memory/LEARNINGS.md` y `agent_memory/history/2026-12-03_2039_Antigravity_Gemini_DATA-YAG-ANON-MAKRO-SYNC-003.md`.
+- Consolidación previa: se cerró el merge local pendiente del 01/12 (`a73915d` + `1e904d4`) en `8e36309` (270.754 históricos).
+- Resultado del scraping secuencial (03/12):
+  - **Yaguar:** código `0` en `104.29s` → `1.682` precios verificados en Yaguar Mayorista Neuquén, estado `ok`, `0` errores, `0` avisos.
+  - **La Anónima:** código `0` en `112.46s` → `636` precios verificados en Paseo de la Patagonia, estado `ok`, `0` errores, `1` aviso de presentación contradictoria (`ean_7790272000954`).
+  - **Makro:** código `1` en `29.46s` → estado `error` (`Makro: lista futura o de más de 7 días`). Verificado contra `014e19f` (último éxito `2026-12-02T08:25:56Z`): la lista publicada en `/canastabasicaneuquen/` correspondía al período `26/11/2026 al 02/12/2026` y aún no fue renovada por Makro. Sus `36` cotizaciones previas quedan preservadas en catálogo e histórico conforme D11/D20/D23/D24.
+- Reconciliación con `origin/main` (`c4a5a99`, incluyendo `014e19f`): commit `d7bd812ec8f61c1b850059d36335500141ec7e9a` con `18.834` productos, `20.145` observaciones, `304.896` históricos (`0` pérdidas verificadas sobre base, local y remoto) y `src/data/branches.json` sin rotación innecesaria.
+- Evidencia de pruebas: Python `79/79` OK (`6.419s`), Node `35/35` pass, `npx tsc --noEmit` código `0`, `npm run build` código `0` (`32.30s`), `gzip -t src/data/price-history.json.gz` OK. Publicado en `origin/main` (despliegue automático Git en Vercel).
