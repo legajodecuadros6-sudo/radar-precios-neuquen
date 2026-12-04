@@ -2,7 +2,7 @@
 
 **Convención:** `[ ]` pendiente · `[~]` en progreso · `[x]` completada y verificada (con evidencia).
 **Regla:** no marcar `[x]` sin verificación real (código corrido, test verde, o comprobación directa).
-**Última actualización:** 2026-12-03T20:04:00-03:00 · **Responsable:** Antigravity (Gemini)
+**Última actualización:** 2026-12-03T21:58:00-03:00 · **Responsable:** Antigravity (Gemini)
 
 ---
 
@@ -30,6 +30,7 @@
 - **DATA-CARREFOUR-CHANGOMAS-VITAL-001** · COMPLETADO · Antigravity / Gemini · 2026-11-29 — Actualización secuencial autorizada de Carrefour (499 precios), ChangoMás (193 precios) y Vital (94 precios). Todas con código 0 y estado `ok`. Consolidación de 9 cadenas operativas en `ok` (0 errores). Catálogo final ampliado a 18.734 productos / 19.982 cotizaciones; histórico a 236.554 cotizaciones gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK.
 - **DATA-ANONIMA-YAGUAR-SYNC-002** · COMPLETADO · Antigravity / Claude Opus 5.5 · 2026-12-01 — Sincronización autorizada de La Anónima (638 precios, `ok`) y Yaguar (1.682 precios, `ok`), reconciliada sin pérdidas con GHA `1e904d4` en `8e36309` (270.754 históricos).
 - **DATA-YAG-ANON-MAKRO-SYNC-003** · COMPLETADO · Antigravity / Gemini (familia Gemini 4 Carbon) · 2026-12-03 — Sincronización secuencial autorizada de Yaguar (1.682 precios, `ok`), La Anónima (636 precios, `ok`) y verificación de Makro (`error`: lista semanal 26/11–02/12 vencida en web oficial, 36 observaciones preservadas). Reconciliación sin pérdidas con GHA `014e19f` y `c4a5a99`: 18.834 productos, 20.145 observaciones y 304.896 históricos gzip. Python 79/79 OK, Node 35/35 pass, tsc OK, build Vite OK (`d7bd812`).
+- **FEAT-SEPA-CURLCFFI-AUTO-001** · COMPLETADO · Antigravity / Gemini (familia Gemini 4 Carbon) · 2026-12-03 — Automatización híbrida en GitHub Actions: colector `sepa_mayorista.py` con `Polars` (Rust) para Makro Neuquén (2.187 precios con EAN, estado `ok`) y respaldo automático de Yaguar Neuquén ante `HTTP 403` en nube + cliente TLS `curl_cffi` Chrome 131. Catálogo a 20.358 productos (16.070 con EAN) / 22.332 observaciones; histórico a 307.083. Python 84/84 OK, Node 35/35 pass, tsc OK, build Vite OK (`370c37d`).
 
 ---
 
@@ -172,3 +173,15 @@
   - **Makro:** código `1` en `29.46s` → estado `error` (`Makro: lista futura o de más de 7 días`). Verificado contra `014e19f` (último éxito `2026-12-02T08:25:56Z`): la lista publicada en `/canastabasicaneuquen/` correspondía al período `26/11/2026 al 02/12/2026` y aún no fue renovada por Makro. Sus `36` cotizaciones previas quedan preservadas en catálogo e histórico conforme D11/D20/D23/D24.
 - Reconciliación con `origin/main` (`c4a5a99`, incluyendo `014e19f`): commit `d7bd812ec8f61c1b850059d36335500141ec7e9a` con `18.834` productos, `20.145` observaciones, `304.896` históricos (`0` pérdidas verificadas sobre base, local y remoto) y `src/data/branches.json` sin rotación innecesaria.
 - Evidencia de pruebas: Python `79/79` OK (`6.419s`), Node `35/35` pass, `npx tsc --noEmit` código `0`, `npm run build` código `0` (`32.30s`), `gzip -t src/data/price-history.json.gz` OK. Publicado en `origin/main` (despliegue automático Git en Vercel).
+
+
+## FEAT-SEPA-CURLCFFI-AUTO-001 · COMPLETADO
+- Responsable: Antigravity / Gemini (familia Gemini 4 Carbon) · Inicio: 2026-12-03T21:58:00-03:00 · Cierre: 2026-12-03T22:20:00-03:00 (America/Argentina/Buenos_Aires).
+- Orden del usuario: implementar y automatizar la solución funcional híbrida (`Polars` sobre SEPA Mayorista para Makro Neuquén y respaldo automático de Yaguar Neuquén con detalle de bultos/promociones + `curl_cffi` para impersonación TLS en web scrapers como La Anónima), dejándolo 100% automatizado en GitHub Actions.
+- Archivos creados o modificados: `requirements.txt`, `.gitignore`, `scripts/scrapers/sepa_mayorista.py`, `scripts/scrapers/sync_verified_prices.py`, `src/utils/dataQuality.ts`, `.github/workflows/sync-prices.yml`, `tests/test_sepa_mayorista.py`, `tests/data-quality.test.cjs`, `src/data/live-prices.json`, `src/data/price-history.json.gz`, `src/data/sources.json`, y los 5 documentos de `agent_memory/` + `agent_memory/history/2026-12-03_2220_Antigravity_Gemini_FEAT-SEPA-CURLCFFI-AUTO-001.md`.
+- Resultado productivo (`370c37d8bfbae3c91640f03c5662deb06f1ba2c5`):
+  - **Makro Neuquén (`--source makro`):** código `0` → **2.187 cotizaciones verificadas con EAN-13** de Sucursal 17 (Teodoro Planas 4141), estado `ok`, `0` errores. Pasa de error/36 ítems a ser la 2ª cadena con mayor cobertura del comparador (2.223 observaciones totales).
+  - **Yaguar Neuquén:** conserva sus 1.682 cotizaciones web con fotos/stock y añade failover automático a SEPA Mayorista Suc. 8 ante `HTTP 403` en runners de EE. UU. (con `min_quantity`/`quantity_multiple` de bultos *"Llevando X unidades..."*, descuentos directos y leyendas de promos).
+  - **La Anónima y demás tiendas web:** usan ahora `curl_cffi` (`impersonate='chrome131'`) en `request_with_retry()`.
+  - **GitHub Actions (`.github/workflows/sync-prices.yml`):** instala automáticamente `requirements.txt` con caché `pip` y ejecuta Node/build con `NODE_OPTIONS=--max-old-space-size=4096`.
+- Evidencia de pruebas: Python `84/84` OK (`4.283s` en `.venv` y `4.603s` en sistema), Node `35/35` pass, `npx tsc --noEmit` OK, `npm run build` OK (`28.80s`), paridad `dist/data/live-prices.json` OK, `gzip -t` OK (`307.083` históricos). Publicado en `origin/main` y desplegado en Vercel.
