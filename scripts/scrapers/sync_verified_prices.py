@@ -5,6 +5,8 @@ import base64
 import csv
 import gzip
 import html
+import importlib.util
+import io
 import json
 import math
 import os
@@ -20,6 +22,17 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from datetime import datetime, timezone, timedelta
 
+try:
+    from curl_cffi import requests as curl_requests
+except ImportError:
+    curl_requests = None
+
+ORIG_URLOPEN = urlopen
+
+_SEPA_SPEC = importlib.util.spec_from_file_location('sepa_mayorista', Path(__file__).resolve().parent / 'sepa_mayorista.py')
+sepa_mayorista = importlib.util.module_from_spec(_SEPA_SPEC)
+_SEPA_SPEC.loader.exec_module(sepa_mayorista)
+
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT = ROOT / 'src/data/live-prices.json'
 HISTORY = ROOT / 'src/data/price-history.json.gz'
@@ -30,13 +43,48 @@ TERMS = ['aceite','leche','yerba','arroz','fideos','harina','azucar','galletitas
 def normalize(value):
     return ''.join(c for c in unicodedata.normalize('NFD', str(value).lower()) if unicodedata.category(c) != 'Mn')
 
+class _CurlResponse(io.BytesIO):
+    def __init__(self, body, status, headers, url):
+        super().__init__(body)
+        self.status = status
+        self.code = status
+        self.headers = headers
+        self.url = url
+
+    def getcode(self):
+        return self.status
+
+
+def _open_http(req, timeout):
+    """Usa curl_cffi (impersonación TLS Chrome 131) en producción y urlopen si está mockeado en tests."""
+    if urlopen is not ORIG_URLOPEN or curl_requests is None:
+        return urlopen(req, timeout=timeout)
+    headers = {k: v for k, v in req.header_items()}
+    method = req.get_method()
+    try:
+        resp = curl_requests.request(
+            method,
+            req.full_url,
+            headers=headers,
+            data=req.data,
+            impersonate='chrome131',
+            timeout=timeout,
+            allow_redirects=True,
+        )
+    except Exception as exc:
+        raise URLError(str(exc)) from exc
+    if resp.status_code >= 400:
+        raise HTTPError(req.full_url, resp.status_code, resp.reason or 'HTTP Error', dict(resp.headers), io.BytesIO(resp.content))
+    return _CurlResponse(resp.content, resp.status_code, dict(resp.headers), resp.url)
+
+
 def request_with_retry(request_or_url, timeout=20, max_retries=3, backoff_factor=0.5, retry_status=(429, 500, 502, 503, 504)):
     """Ejecuta una petición HTTP con reintentos exponenciales ante fallos transitorios."""
     req = request_or_url if isinstance(request_or_url, Request) else Request(request_or_url)
     last_err = None
     for attempt in range(max_retries):
         try:
-            return urlopen(req, timeout=timeout)
+            return _open_http(req, timeout=timeout)
         except HTTPError as err:
             last_err = err
             if err.code in retry_status and attempt < max_retries - 1:
@@ -332,11 +380,38 @@ def parse_makro(page, stamp):
     if not observations: raise ValueError('Makro: sin presentaciones unitarias comprobables')
     return products,observations,None,[]
 
-def collect_makro(stamp):
+def _fetch_sepa_bytes(url, timeout=35):
+    headers = {'User-Agent': ANONIMA_UA, 'Accept': '*/*', 'Accept-Language': 'es-AR,es;q=0.9'}
+    with request_with_retry(Request(url, headers=headers), timeout=timeout) as response:
+        return response.read()
+
+
+def _sepa_helpers():
+    return {
+        'normalize': normalize,
+        'valid_price': valid_price,
+        'valid_ean': valid_ean,
+        'parse_size': parse_size,
+        'category': category,
+        'positive': positive,
+    }
+
+
+def collect_makro_html(stamp):
     headers={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'}
     with request_with_retry(Request(MAKRO_URL,headers=headers),timeout=25) as response:
         page=response.read().decode('utf-8')
     return parse_makro(page,stamp)
+
+
+def collect_makro(stamp):
+    try:
+        return sepa_mayorista.collect_makro_sepa(stamp, _fetch_sepa_bytes, _sepa_helpers())
+    except Exception as sepa_err:
+        try:
+            return collect_makro_html(stamp)
+        except Exception as web_err:
+            raise ValueError(f'Makro SEPA ({sepa_err}); web ({web_err})') from web_err
 
 
 VITAL_URL='https://tiendaonline.vital.com.ar'
@@ -466,8 +541,13 @@ def yagu_record(item,stamp):
     obs={'id':pid+'@yaguar_neuquen@online','product_id':pid,'supermarket_id':'yaguar','branch_id':'yaguar_neuquen','branch_name':'Yaguar Mayorista Neuquén','branch_address':'Félix San Martín 1550 (Ruta 22 colectora norte)','regular_price':max(regular,price),'current_price':price,'price_per_unit':round(price/quantity,2),'unit_label':{'kg':'$ / kg','litro':'$ / L','unidad':'$ / u'}[unit],'query_date':stamp,'is_verified':True,'price_validation':'local_unit_price','is_demo':False,'source_url':item['permalink'],'source_name':'Yaguar Neuquén (tienda oficial)','channel':'online','min_quantity':minimum,'quantity_multiple':multiple if multiple>1 else 1,'notes':notes}
     return product,obs
 
-def collect_yaguar(stamp,terms=None,per_page=100,pages=3):
-    site=yagu_json(YAGUAR+'/wp-json/')
+def collect_yaguar(stamp,terms=None,per_page=100,pages=3,allow_sepa_fallback=False):
+    try:
+        site=yagu_json(YAGUAR+'/wp-json/')
+    except (HTTPError, URLError, TimeoutError, OSError) as net_err:
+        if allow_sepa_fallback:
+            return sepa_mayorista.collect_yaguar_sepa(stamp, _fetch_sepa_bytes, _sepa_helpers())
+        raise
     if 'neuquen' not in normalize(str(site.get('name',''))): raise ValueError('No se confirmó la tienda de Neuquén')
     if str(site.get('timezone_string','')).lower()!='america/argentina/buenos_aires': raise ValueError('Zona horaria inesperada')
     products,observations,errors,at_limit={},{},[],[]
@@ -490,6 +570,8 @@ def collect_yaguar(stamp,terms=None,per_page=100,pages=3):
             except Exception as error:
                 errors.append(f'{term} p{page}: {type(error).__name__}: {error}');break
     if not observations:
+        if allow_sepa_fallback:
+            return sepa_mayorista.collect_yaguar_sepa(stamp, _fetch_sepa_bytes, _sepa_helpers())
         detail='; '.join(errors[:3]) or 'respuesta vacía'
         raise ValueError('Yaguar: sin precios válidos ('+detail+'); se conserva la última lectura')
     return list(products.values()),list(observations.values()),branch,errors+[f'{t}: la consulta llegó al tope de páginas (posible recorte)' for t in at_limit]
@@ -1334,7 +1416,7 @@ def main():
                 raise ValueError('El CSV contradice la identidad ya importada: '+product['id'])
         for chain in {o['supermarket_id'] for o in incoming}: snapshot['sources'][chain] = {'status':'ok','last_attempt':stamp,'message':'Importación documentada; revisar fecha y condiciones.'}
     else:
-        for chain,collector in [('cooperativa_obrera',lambda:collect_coope(stamp,args.max_pages,args.coope_terms)),('changomas',lambda:collect_mas(stamp,args.mas_terms)),('makro',lambda:collect_makro(stamp)),('vital',lambda:collect_vital(stamp)),('yaguar',lambda:collect_yaguar(stamp,TERMS)),('la_anonima',lambda:collect_la_anonima(stamp,args.anonima_terms)),('coto',lambda:collect_coto(stamp,TERMS)),('jumbo',lambda:collect_jumbo(stamp,args.jumbo_terms)),('carrefour',lambda:collect_carrefour(stamp,args.carrefour_terms))]:
+        for chain,collector in [('cooperativa_obrera',lambda:collect_coope(stamp,args.max_pages,args.coope_terms)),('changomas',lambda:collect_mas(stamp,args.mas_terms)),('makro',lambda:collect_makro(stamp)),('vital',lambda:collect_vital(stamp)),('yaguar',lambda:collect_yaguar(stamp,TERMS,allow_sepa_fallback=True)),('la_anonima',lambda:collect_la_anonima(stamp,args.anonima_terms)),('coto',lambda:collect_coto(stamp,TERMS)),('jumbo',lambda:collect_jumbo(stamp,args.jumbo_terms)),('carrefour',lambda:collect_carrefour(stamp,args.carrefour_terms))]:
             if args.source not in ('all',chain): continue
             try:
                 ps,obs,branch,errors=collector()
@@ -1345,7 +1427,8 @@ def main():
                 obs=[o for o in obs if o['product_id'] in allowed]
                 if not obs: raise ValueError('No quedaron precios con identidad comprobada')
                 products.extend(accepted);incoming.extend(obs)
-                if branch: branches=[b for b in branches if b['id']!=branch['id']]+[branch]
+                if branch:
+                    branches = [branch if b['id'] == branch['id'] else b for b in branches] if any(b['id'] == branch['id'] for b in branches) else branches + [branch]
                 snapshot['sources'][chain]={'status':'partial' if errors else 'ok','last_attempt':stamp,'last_success':stamp,'message':f'{len(obs)} precios consultados en {branch["name"] if branch else chain}.','errors':errors,'warnings':warnings}
             except Exception as error:
                 snapshot['sources'][chain]={'status':'error','last_attempt':stamp,'last_success':snapshot.get('sources',{}).get(chain,{}).get('last_success'),'message':str(error)}

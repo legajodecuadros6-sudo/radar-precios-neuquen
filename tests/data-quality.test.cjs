@@ -151,4 +151,6 @@ test('unconfirmed Yaguar and global Coto offers never enter basket or comparison
   }
   assert.equal(quality.priceIsUsable(obs({supermarket_id:'coto',regular_price:10500,current_price:10500})),true);
   assert.equal(quality.priceIsUsable(obs({supermarket_id:'yaguar',branch_id:'yaguar_neuquen',source_url:'https://yaguar.com.ar/neuquen/producto/papas-fritas-lays-330gr/',price_validation:'local_unit_price'})),true);
+  assert.equal(quality.priceIsUsable(obs({supermarket_id:'yaguar',branch_id:'yaguar_neuquen',source_url:quality.YAGUAR_SEPA_URL,price_validation:'local_unit_price'})),true);
+  assert.equal(quality.priceIsUsable(obs({supermarket_id:'yaguar',branch_id:'yaguar_neuquen',source_url:quality.YAGUAR_SEPA_URL,price_validation:'pending'})),false);
 });

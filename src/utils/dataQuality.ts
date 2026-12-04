@@ -13,9 +13,13 @@ export function mapSupermarketId(value: string): SupermarketId | undefined {
   const text = normalizeText(value).replace(/[-_]/g, '');
   return (Object.keys(CHAIN_NAMES) as SupermarketId[]).find(id => text.includes(id.replace(/_/g, '')) || (id === 'cooperativa_obrera' && text.includes('cooperativa')) || (id === 'la_anonima' && text.includes('anonima')));
 }
+export const YAGUAR_SEPA_URL = 'https://datos.produccion.gob.ar/dataset/precios-claros-sepa-mayoristas#yaguar-neuquen';
 export function priceIsUsable(observation: PriceObservation, now = Date.now()): boolean {
   // Historical imports must not bypass regional/quantity corrections.
-  if (observation.supermarket_id === 'yaguar' && (observation.price_validation !== 'local_unit_price' || !observation.source_url?.startsWith('https://yaguar.com.ar/neuquen/'))) return false;
+  if (observation.supermarket_id === 'yaguar' && (
+    observation.price_validation !== 'local_unit_price' ||
+    !(observation.source_url?.startsWith('https://yaguar.com.ar/neuquen/') || observation.source_url === YAGUAR_SEPA_URL)
+  )) return false;
   if (observation.supermarket_id === 'coto' && observation.current_price < observation.regular_price) return false;
   if (observation.supermarket_id === 'carrefour' && !observation.source_url?.includes('carrefour.com.ar')) return false;
   if (observation.price_validation === 'pending') return false;
