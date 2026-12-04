@@ -1,17 +1,17 @@
 {
   "cooperativa_obrera": {
     "status": "ok",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
-    "last_success": "2026-12-03T13:04:31.173094+00:00",
-    "message": "790 precios consultados en Cooperativa Obrera · Sucursal del Oeste.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "778 precios consultados en Cooperativa Obrera · Sucursal del Oeste.",
     "errors": [],
     "warnings": []
   },
   "coto": {
     "status": "ok",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
-    "last_success": "2026-12-03T13:04:31.173094+00:00",
-    "message": "13993 precios consultados en Coto · Neuquén.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "13995 precios consultados en Coto · Neuquén.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790272000831",
@@ -29,7 +29,6 @@
       "Presentación contradictoria para ean_7790040720107",
       "Presentación contradictoria para ean_7790040932708",
       "Presentación contradictoria para ean_7790040132962",
-      "Presentación contradictoria para ean_7791337010444",
       "Presentación contradictoria para ean_7793253003814",
       "Presentación contradictoria para ean_7793253003807",
       "Presentación contradictoria para ean_7791293049076",
@@ -43,20 +42,16 @@
     ]
   },
   "la_anonima": {
-    "status": "ok",
-    "last_attempt": "2026-12-03T23:07:02.711540+00:00",
+    "status": "error",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
     "last_success": "2026-12-03T23:07:02.711540+00:00",
-    "message": "636 precios consultados en La Anónima · Paseo de la Patagonia.",
-    "errors": [],
-    "warnings": [
-      "Presentación contradictoria para ean_7790272000954"
-    ]
+    "message": "HTTP Error 403: HTTP Error"
   },
   "changomas": {
     "status": "ok",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
-    "last_success": "2026-12-03T13:04:31.173094+00:00",
-    "message": "188 precios consultados en HIPERChangoMás Neuquén · Perticone.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "185 precios consultados en HIPERChangoMás Neuquén · Perticone.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790272000831"
@@ -68,16 +63,42 @@
   },
   "yaguar": {
     "status": "ok",
-    "last_attempt": "2026-12-03T23:05:14.697524+00:00",
-    "last_success": "2026-12-03T23:05:14.697524+00:00",
-    "message": "1682 precios consultados en Yaguar Mayorista Neuquén.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "454 precios consultados en Yaguar Mayorista Neuquén.",
     "errors": [],
-    "warnings": []
+    "warnings": [
+      "Presentación contradictoria para ean_7702103751416",
+      "Presentación contradictoria para ean_7702103799883",
+      "Presentación contradictoria para ean_7790045827535",
+      "Presentación contradictoria para ean_7790240094626",
+      "Presentación contradictoria para ean_7790272000848",
+      "Presentación contradictoria para ean_7790314006784",
+      "Presentación contradictoria para ean_7790314079894",
+      "Presentación contradictoria para ean_7790580141479",
+      "Presentación contradictoria para ean_7790670052555",
+      "Presentación contradictoria para ean_7791337603806",
+      "Presentación contradictoria para ean_7792900990675",
+      "Presentación contradictoria para ean_7792900990682",
+      "Presentación contradictoria para ean_7792900990699",
+      "Presentación contradictoria para ean_7792900990736",
+      "Presentación contradictoria para ean_7792900990743",
+      "Presentación contradictoria para ean_7792900990774",
+      "Presentación contradictoria para ean_7794820901816",
+      "Presentación contradictoria para ean_7794990880164",
+      "Presentación contradictoria para ean_7797942007473",
+      "Presentación contradictoria para ean_7798108834018",
+      "Presentación contradictoria para ean_7798108834070",
+      "Presentación contradictoria para ean_7798146138970",
+      "Presentación contradictoria para ean_7798146139076",
+      "Presentación contradictoria para ean_7798339190310",
+      "Presentación contradictoria para ean_7891000337271"
+    ]
   },
   "vital": {
     "status": "ok",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
-    "last_success": "2026-12-03T13:04:31.173094+00:00",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
     "message": "90 precios consultados en vital.",
     "errors": [],
     "warnings": [
@@ -90,9 +111,9 @@
   },
   "makro": {
     "status": "ok",
-    "last_attempt": "2026-12-04T01:13:36.757089+00:00",
-    "last_success": "2026-12-04T01:13:36.757089+00:00",
-    "message": "2187 precios consultados en makro.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "2149 precios consultados en makro.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790957000033",
@@ -113,11 +134,12 @@
       "Presentación contradictoria para ean_7622201735340",
       "Presentación contradictoria para ean_7622201735715",
       "Presentación contradictoria para ean_7622201746117",
-      "Presentación contradictoria para ean_7622201735746",
       "Presentación contradictoria para ean_7622201735777",
+      "Presentación contradictoria para ean_7622201735746",
       "Presentación contradictoria para ean_7622201745967",
       "Presentación contradictoria para ean_7622201746018",
       "Presentación contradictoria para ean_7794218000190",
+      "Presentación contradictoria para ean_7794820902899",
       "Presentación contradictoria para ean_7790480090006",
       "Presentación contradictoria para ean_7790480090013",
       "Presentación contradictoria para ean_7790480090020",
@@ -129,41 +151,22 @@
     ]
   },
   "jumbo": {
-    "status": "partial",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
+    "status": "error",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
     "last_success": "2026-12-03T13:04:31.173094+00:00",
-    "message": "358 precios consultados en Jumbo · Portal Patagonia.",
-    "errors": [
-      "leche: ValueError: Precio fuera de rango de sanidad (6.61149e+06 para 'Espumador De Leche Smartlife 300 Ml')"
-    ],
-    "warnings": [
-      "Presentación contradictoria para ean_7790070265357",
-      "Presentación contradictoria para ean_7790272000848",
-      "Presentación contradictoria para ean_7790070265333",
-      "Presentación contradictoria para ean_7790070265340",
-      "Presentación contradictoria para ean_7790040133488",
-      "Presentación contradictoria para ean_7790040132955",
-      "Presentación contradictoria para ean_8445291082236",
-      "Presentación contradictoria para ean_7794820902837",
-      "Presentación contradictoria para ean_7790272000855",
-      "Presentación contradictoria para ean_7791813421412",
-      "Presentación contradictoria para ean_7790895003295",
-      "Presentación contradictoria para ean_7793253003814",
-      "Presentación contradictoria para ean_7792798013982",
-      "Presentación contradictoria para ean_7792798014163"
-    ]
+    "message": "'dict' object has no attribute 'get_all'"
   },
   "carrefour": {
     "status": "ok",
-    "last_attempt": "2026-12-03T13:04:31.173094+00:00",
-    "last_success": "2026-12-03T13:04:31.173094+00:00",
-    "message": "482 precios consultados en Carrefour Hipermercado Neuquén Centro.",
+    "last_attempt": "2026-12-04T19:33:56.337796+00:00",
+    "last_success": "2026-12-04T19:33:56.337796+00:00",
+    "message": "483 precios consultados en Carrefour Hipermercado Neuquén Centro.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790272000831",
-      "Presentación contradictoria para ean_7891000473689",
       "Presentación contradictoria para ean_7793253003814",
-      "Presentación contradictoria para ean_7793253003807"
+      "Presentación contradictoria para ean_7793253003807",
+      "Presentación contradictoria para ean_7790310988480"
     ]
   }
 }
