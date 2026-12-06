@@ -1,23 +1,23 @@
 {
   "cooperativa_obrera": {
     "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "785 precios consultados en Cooperativa Obrera · Sucursal del Oeste.",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
+    "message": "784 precios consultados en Cooperativa Obrera · Sucursal del Oeste.",
     "errors": [],
     "warnings": []
   },
   "coto": {
     "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
     "message": "13996 precios consultados en Coto · Neuquén.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790272000831",
+      "Presentación contradictoria para ean_7891167831377",
       "Presentación contradictoria para ean_7790272000848",
       "Presentación contradictoria para ean_656750783931",
-      "Presentación contradictoria para ean_7891167831377",
       "Presentación contradictoria para ean_7794820902950",
       "Presentación contradictoria para ean_7798138290013",
       "Presentación contradictoria para ean_7790538009547",
@@ -27,8 +27,8 @@
       "Presentación contradictoria para ean_7622201736033",
       "Presentación contradictoria para ean_7790040139978",
       "Presentación contradictoria para ean_7790040720107",
-      "Presentación contradictoria para ean_7790040932708",
       "Presentación contradictoria para ean_7790040132962",
+      "Presentación contradictoria para ean_7790040932708",
       "Presentación contradictoria para ean_7793253003814",
       "Presentación contradictoria para ean_7793253003807",
       "Presentación contradictoria para ean_7791293049076",
@@ -42,25 +42,19 @@
     ]
   },
   "la_anonima": {
-    "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
+    "status": "error",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
     "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "663 precios consultados en La Anónima · Paseo de la Patagonia.",
-    "errors": [],
-    "warnings": [
-      "Presentación contradictoria para ean_7790272000954"
-    ]
+    "message": "HTTP Error 403: HTTP Error"
   },
   "changomas": {
     "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "179 precios consultados en HIPERChangoMás Neuquén · Perticone.",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
+    "message": "176 precios consultados en HIPERChangoMás Neuquén · Perticone.",
     "errors": [],
     "warnings": [
-      "Presentación contradictoria para ean_7790272000831",
-      "Presentación contradictoria para ean_7790895643903",
-      "Presentación contradictoria para ean_7795930000543"
+      "Presentación contradictoria para ean_7790272000831"
     ]
   },
   "vea": {
@@ -69,9 +63,9 @@
   },
   "yaguar": {
     "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "450 precios consultados en Yaguar Mayorista Neuquén.",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
+    "message": "449 precios consultados en Yaguar Mayorista Neuquén.",
     "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7702103751416",
@@ -102,12 +96,13 @@
   },
   "vital": {
     "status": "ok",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "95 precios consultados en vital.",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
+    "message": "93 precios consultados en vital.",
     "errors": [],
     "warnings": [
-      "Presentación contradictoria para ean_7790272000831"
+      "Presentación contradictoria para ean_7790272000831",
+      "Presentación contradictoria para ean_7793253003838"
     ]
   },
   "diarco": {
@@ -116,30 +111,28 @@
   },
   "makro": {
     "status": "error",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
     "last_success": "2026-12-04T19:33:56.337796+00:00",
     "message": "Makro SEPA (SEPA Mayorista (makro): paquete comercio 61 ausente en el ZIP diario); web (Makro: lista futura o de más de 7 días)"
   },
   "jumbo": {
     "status": "error",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
     "last_success": "2026-12-03T13:04:31.173094+00:00",
     "message": "'dict' object has no attribute 'get_all'"
   },
   "carrefour": {
-    "status": "partial",
-    "last_attempt": "2026-12-05T19:02:17.363519+00:00",
-    "last_success": "2026-12-05T19:02:17.363519+00:00",
-    "message": "463 precios consultados en Carrefour Hipermercado Neuquén Centro.",
-    "errors": [
-      "Término 'cerveza': HTTPError: HTTP Error 500: HTTP Error"
-    ],
+    "status": "ok",
+    "last_attempt": "2026-12-06T19:00:21.109972+00:00",
+    "last_success": "2026-12-06T19:00:21.109972+00:00",
+    "message": "501 precios consultados en Carrefour Hipermercado Neuquén Centro.",
+    "errors": [],
     "warnings": [
       "Presentación contradictoria para ean_7790272000831",
       "Presentación contradictoria para ean_7790040144095",
       "Presentación contradictoria para ean_7891000473689",
-      "Presentación contradictoria para ean_7793253003814",
-      "Presentación contradictoria para ean_7790310988480"
+      "Presentación contradictoria para ean_7790310988480",
+      "Presentación contradictoria para ean_7791866001203"
     ]
   }
 }
