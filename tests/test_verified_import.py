@@ -1,6 +1,8 @@
 import importlib.util
+import json
 from pathlib import Path
-from unittest import TestCase, mock
+from types import SimpleNamespace
+from unittest import TestCase, mock, skipUnless
 from datetime import datetime, timezone
 import tempfile, csv
 spec=importlib.util.spec_from_file_location('sync',Path(__file__).resolve().parents[1]/'scripts/scrapers/sync_verified_prices.py')
@@ -297,6 +299,54 @@ class LaAnonimaTests(TestCase):
             mock_url.return_value.__enter__.return_value = mock_resp
             with self.assertRaises(ValueError):
                 sync.anonima_branch()
+
+
+@skipUnless(sync.curl_requests is not None, 'curl_cffi no está instalado')
+class CurlTransportTests(TestCase):
+    def response(self, body, headers=(), status=200):
+        return SimpleNamespace(
+            status_code=status, reason='fixture', url='https://example.invalid/',
+            content=json.dumps(body).encode(),
+            headers=sync.curl_requests.Headers(list(headers)),
+        )
+
+    def test_jumbo_collects_local_price_with_two_session_cookies(self):
+        session = self.response({}, [
+            ('Set-Cookie', 'context=retail; Expires=Wed, 09 Dec 2026 10:00:00 GMT'),
+            ('set-cookie', 'session=fake; Path=/; Secure'),
+        ])
+        search = self.response([
+            {'productName': 'Leche entera 1L', 'items': [{'itemId': '123'}]},
+        ])
+        quote = self.response({'items': [{
+            'id': '123', 'seller': sync.JUMBO_SELLER,
+            'availability': 'available', 'quantity': 1, 'measurementUnit': 'un',
+            'unitMultiplier': 1, 'price': 123400, 'sellingPrice': 123400,
+        }]})
+        with mock.patch.object(sync.curl_requests, 'request', side_effect=[session, search, quote]) as request, \
+                mock.patch.object(sync.time, 'sleep'):
+            products, observations, branch, errors = sync.collect_jumbo(
+                '2026-12-08T00:00:00+00:00', terms=['leche'],
+            )
+
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(request.call_args_list[0].args[1], sync.JUMBO_SESSION)
+        for call in request.call_args_list[1:]:
+            self.assertEqual(call.kwargs['headers']['Cookie'], 'context=retail; session=fake')
+        self.assertEqual([p['id'] for p in products], ['jumbo_123'])
+        self.assertEqual([o['current_price'] for o in observations], [1234.0])
+        self.assertEqual(branch['id'], sync.JUMBO_BRANCH['id'])
+        self.assertEqual(errors, [])
+
+    def test_http_error_keeps_status_body_and_headers(self):
+        response = self.response({'error': 'fixture'}, [('Retry-After', '10')], status=503)
+        with mock.patch.object(sync.curl_requests, 'request', return_value=response):
+            with self.assertRaises(sync.HTTPError) as caught:
+                sync.request_with_retry('https://example.invalid/', max_retries=1)
+        with caught.exception as err:
+            self.assertEqual(err.code, 503)
+            self.assertEqual(err.headers.get('Retry-After'), '10')
+            self.assertEqual(json.load(err), {'error': 'fixture'})
 
 
 class JumboTests(TestCase):
