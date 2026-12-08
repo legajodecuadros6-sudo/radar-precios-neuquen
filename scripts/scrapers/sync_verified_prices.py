@@ -17,6 +17,7 @@ import tempfile
 import time
 import unicodedata
 from html.parser import HTMLParser
+from http.client import HTTPMessage
 from urllib.parse import urlencode, urlparse, quote
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -73,9 +74,13 @@ def _open_http(req, timeout):
         )
     except Exception as exc:
         raise URLError(str(exc)) from exc
+    # Match urllib's header interface and keep repeated Set-Cookie lines separate.
+    response_headers = HTTPMessage()
+    for name, value in resp.headers.multi_items():
+        response_headers.add_header(name, value)
     if resp.status_code >= 400:
-        raise HTTPError(req.full_url, resp.status_code, resp.reason or 'HTTP Error', dict(resp.headers), io.BytesIO(resp.content))
-    return _CurlResponse(resp.content, resp.status_code, dict(resp.headers), resp.url)
+        raise HTTPError(req.full_url, resp.status_code, resp.reason or 'HTTP Error', response_headers, io.BytesIO(resp.content))
+    return _CurlResponse(resp.content, resp.status_code, response_headers, resp.url)
 
 
 def request_with_retry(request_or_url, timeout=20, max_retries=3, backoff_factor=0.5, retry_status=(429, 500, 502, 503, 504)):
