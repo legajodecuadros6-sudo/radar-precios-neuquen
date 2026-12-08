@@ -14,14 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: 'pip'
       - name: Instalar dependencias Python (Polars + curl_cffi)
         run: pip install -r requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -30,7 +30,8 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
-          python3 -m unittest discover -s tests -p 'test_*.py'
+          # Los escenarios simulados no deben figurar en el informe real.
+          env -u GITHUB_STEP_SUMMARY -u GITHUB_ACTIONS python3 -m unittest discover -s tests -p 'test_*.py'
           node --test tests/*.test.cjs
       - name: Consultar fuentes sin inventar precios ni reemplazar fechas anteriores
         id: sync
@@ -49,7 +50,7 @@ jobs:
           node --input-type=module -e "import fs from 'node:fs'; const data=JSON.parse(fs.readFileSync('src/data/live-prices.json','utf8')); if (!data.products || !data.observations || !data.sources || !data.last_attempt) throw Error('live-prices.json carece de estructura válida');"
       - name: Preservar diagnóstico y estado de fuentes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: sync-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
