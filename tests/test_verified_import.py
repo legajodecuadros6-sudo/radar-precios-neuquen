@@ -350,6 +350,42 @@ class CurlTransportTests(TestCase):
 
 
 class JumboTests(TestCase):
+    def test_jumbo_skips_out_of_range_offers_and_keeps_remaining_products(self):
+        items = [
+            {'productName': 'Leche entera 1L', 'items': [{'itemId': '101'}]},
+            {'productName': 'Espumador De Leche Smartlife 300 Ml', 'items': [{'itemId': '102'}]},
+            {'productName': 'Leche descremada 1L', 'items': [{'itemId': '103'}]},
+            {'productName': 'Leche sin lactosa 1L', 'items': [{'itemId': '104'}]},
+        ]
+        def quote(sku, price, list_price):
+            return {
+                'id': sku, 'seller': sync.JUMBO_SELLER, 'availability': 'available',
+                'quantity': 1, 'measurementUnit': 'un', 'unitMultiplier': 1,
+                'price': price, 'sellingPrice': price, 'listPrice': list_price,
+            }
+        quotes = {'items': [
+            quote('101', 120_000, 120_000),
+            quote('102', 661_149_000, 661_149_000),
+            quote('103', 130_000, 886_364_000),
+            quote('104', 140_000, 140_000),
+        ]}
+        responses = [mock.MagicMock(), mock.MagicMock()]
+        for response, body in zip(responses, (items, quotes)):
+            response.__enter__.return_value.read.return_value = json.dumps(body).encode()
+        with mock.patch.object(sync, 'init_jumbo_session', return_value='session=fake'), \
+                mock.patch.object(sync, 'request_with_retry', side_effect=responses), \
+                mock.patch.object(sync.time, 'sleep'):
+            products, observations, _, errors = sync.collect_jumbo(
+                '2026-12-10T01:14:39+00:00', terms=['leche'],
+            )
+
+        self.assertEqual([p['id'] for p in products], ['jumbo_101', 'jumbo_104'])
+        self.assertEqual([o['current_price'] for o in observations], [1200.0, 1400.0])
+        self.assertEqual(len(errors), 2)
+        for error, sku in zip(errors, ('102', '103')):
+            self.assertIn(f'leche (SKU {sku})', error)
+            self.assertIn('Precio fuera de rango de sanidad', error)
+
     def test_record_units_offers_and_ean(self):
         branch = sync.JUMBO_BRANCH
         prod = {
