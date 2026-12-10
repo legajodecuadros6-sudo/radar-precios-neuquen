@@ -1054,7 +1054,12 @@ def collect_jumbo(stamp, terms=None, items_per_term=25):
                     list_price_raw = it.get('listPrice') or price_raw
                     prod, sku = sku_map.get(sku_id, (None, None))
                     if not prod or not sku: continue
-                    record = jumbo_record(prod, sku, price_raw / 100.0, list_price_raw / 100.0, branch, stamp)
+                    try:
+                        record = jumbo_record(prod, sku, price_raw / 100.0, list_price_raw / 100.0, branch, stamp)
+                    except ValueError as error:
+                        # Reject this offer without abandoning the rest of the search.
+                        errors.append(f'{term} (SKU {sku_id}): {type(error).__name__}: {error}')
+                        continue
                     if record:
                         p_obj, o_obj = record
                         products[p_obj['id']] = p_obj
