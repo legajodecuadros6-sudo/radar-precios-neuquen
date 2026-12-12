@@ -313,7 +313,10 @@ export const AppContent: React.FC = () => {
       )}
 
       {isMapOpen && (
-        <NeuquenMapModal onClose={() => setIsMapOpen(false)} />
+        <NeuquenMapModal
+          observations={observations}
+          onClose={() => setIsMapOpen(false)}
+        />
       )}
 
     </div>
