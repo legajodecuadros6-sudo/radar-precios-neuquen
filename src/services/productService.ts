@@ -82,54 +82,69 @@ export function mergeCloudData(productRows: Row[], priceRows: Row[], branchRows:
 let cachedRadarData: DataFetchResult | null = null;
 let pendingFetch: Promise<DataFetchResult> | null = null;
 
-export async function fetchLiveRadarData(): Promise<DataFetchResult> {
-  if (cachedRadarData && (!isSupabaseConfigured || !supabase)) {
-    return cachedRadarData;
-  }
+type Snapshot = {
+  products: Product[];
+  observations: PriceObservation[];
+  sources?: Record<string, unknown>;
+};
 
-  // Fetch static snapshot from /data/live-prices.json when in browser
-  if (typeof fetch === 'function') {
-    if (!pendingFetch) {
-      pendingFetch = (async () => {
-        try {
-          const res = await fetch('/data/live-prices.json', { cache: 'no-cache' });
-          if (res.ok) {
-            const liveSnapshot = await res.json();
-            if (!Array.isArray(liveSnapshot?.products) || !Array.isArray(liveSnapshot?.observations)) throw new Error('Catálogo inválido');
-            const parsed = buildRadarData(liveSnapshot);
-            cachedRadarData = parsed;
-            return parsed;
-          }
-        } catch (err) {
-          console.warn('No se pudo cargar /data/live-prices.json estático, usando respaldo local', err);
-        }
-        if (cachedRadarData) return { ...cachedRadarData, message: 'No se pudo actualizar. Se conserva el catálogo de esta sesión y sus fechas originales.' };
-        if (localData.observations.some(o => o.is_verified)) return localData;
-        throw new Error('No se pudo descargar el catálogo. Reintentá la conexión.');
-      })().finally(() => {
-        pendingFetch = null;
-      });
-    }
+async function readCatalogRows(table: string, expected: number) {
+  const rows = [];
+  while (rows.length < expected) {
+    const { data, error } = await supabase!.from(table).select('payload')
+      .order('id').range(rows.length, rows.length + 999);
+    if (error || !data?.length) throw new Error('Catálogo incompleto');
+    for (const row of data) rows.push(row.payload);
   }
-
-  const baseData = pendingFetch ? await pendingFetch : (cachedRadarData || localData);
-
-  if (!isSupabaseConfigured || !supabase) return baseData;
-  try {
-    // Stable pagination avoids the default 1,000-row ceiling when catalog grows.
-    const read = async (table: string): Promise<Row[]> => {
-      const rows: Row[] = [];
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase!.from(table).select('*').order('id').range(offset, offset + 999);
-        if (error) throw error;
-        rows.push(...(data || []));
-        if (!data || data.length < 1000) return rows;
-      }
-    };
-    const [products, prices, branches] = await Promise.all([read('products'), read('price_observations'), read('supermarkets')]);
-    return mergeCloudData(products, prices, branches, baseData);
-  } catch {
-    return { ...baseData, message: 'No se pudo actualizar la conexión. Mostrando el catálogo verificado y sus fechas originales.' };
-  }
+  if (rows.length !== expected) throw new Error('Cambió la cantidad de registros');
+  return rows;
 }
 
+async function cloudCatalog(): Promise<DataFetchResult> {
+  const { data: meta, error } = await supabase!.from('radar_sync')
+    .select('revision,products,prices,sources').eq('id', 1).single();
+  if (error || !meta?.products || !meta.prices) throw new Error('Sin publicación en Supabase');
+  const [products, observations] = await Promise.all([
+    readCatalogRows('radar_products', meta.products),
+    readCatalogRows('radar_prices', meta.prices)
+  ]);
+  const { data: end } = await supabase!.from('radar_sync').select('revision').eq('id', 1).single();
+  if (end?.revision !== meta.revision) throw new Error('El catálogo cambió durante la descarga');
+  return {
+    products: products.map(presentProduct), observations, sources: meta.sources,
+    isLiveCloud: true, message: 'Precios de Supabase con la fecha de cada consulta.'
+  };
+}
+
+async function downloadCatalog(): Promise<DataFetchResult> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      return await cloudCatalog();
+    } catch {
+      if (cachedRadarData) {
+        return { ...cachedRadarData, message: 'Conexión interrumpida. Se conserva la última consulta de esta sesión.' };
+      }
+    }
+  }
+  const response = await fetch('/data/live-prices.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('No se pudo descargar el catálogo.');
+  const data: Snapshot = await response.json();
+  if (!Array.isArray(data?.products) || !Array.isArray(data?.observations)) {
+    throw new Error('No se pudo descargar un catálogo válido.');
+  }
+  return {
+    products: data.products.map(presentProduct), observations: data.observations, sources: data.sources,
+    isLiveCloud: false, message: 'Catálogo de respaldo. Cada precio indica su fecha de consulta.'
+  };
+}
+
+export async function fetchLiveRadarData(): Promise<DataFetchResult> {
+  if (cachedRadarData && !isSupabaseConfigured) return cachedRadarData;
+  if (!pendingFetch) {
+    pendingFetch = downloadCatalog().then(data => {
+      cachedRadarData = data;
+      return data;
+    }).finally(() => { pendingFetch = null; });
+  }
+  return pendingFetch;
+}

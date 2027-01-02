@@ -40,7 +40,7 @@ __pycache__/
 public/history-summary.json
 public/data/
 
-# Raw historical archive: track compressed only (avoid GitHub 100MB block)
+# Archivos históricos locales excluidos de Git
 src/data/price-history.json
-!src/data/price-history.json.gz
+src/data/price-history.json.gz
 

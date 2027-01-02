@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Importación trazable; conserva datos anteriores e historial incluso si falla la fuente."""
+"""Importación trazable con vigencia por cadena y sucursal."""
 import argparse
 import base64
 import csv
@@ -475,7 +475,15 @@ def collect_vital(stamp):
     if not any(s.get('id')=='arvitalne' for region in regions for s in region.get('sellers',[])):
         raise ValueError('Vital: no se confirmó vendedor de Neuquén')
     with request_with_retry(Request(VITAL_URL+'/',headers={'User-Agent':'RadarPreciosNeuquen/1.1'}),timeout=25) as response:
-        candidates=vital_catalog(response.read().decode('utf-8'))
+        page = response.read().decode('utf-8')
+    try:
+        candidates = vital_catalog(page)
+    except ValueError:
+        # La portada puede cargar el catálogo por JavaScript. Solo reutilizar
+        # identificadores y presentación. Se cotiza cada SKU contra el vendedor local.
+        items = read_json(Path(__file__).with_name('vital-skus.json'), [])
+        candidates = [(item, {**item, 'images': [{'imageUrl': item['image_url']}]})
+                      for item in items]
     products,observations,errors={},{},[]
     for index,(product,sku) in enumerate(candidates,1):
         try:
@@ -870,7 +878,16 @@ def coto_record(item, store, branch, stamp):
     return product, obs
 
 def collect_coto(stamp, terms=None, per_page=100, pages=20):
-    code, branch = coto_branch()
+    try:
+        code, branch = coto_branch()
+    except (URLError, TimeoutError):
+        # El directorio puede estar caído aunque el catálogo siga cotizando por local.
+        branches = read_json(ROOT / 'src/data/branches.json', [])
+        local = [b for b in branches if b['id'] == 'coto_185' and
+                 b['supermarket_id'] == 'coto' and b['postal_code'] == '8300']
+        if len(local) != 1:
+            raise
+        code, branch = '185', local[0]
     products, observations, errors, capped = {}, {}, [], []
     for term in terms or TERMS:
         for page in range(1, pages+1):
@@ -898,7 +915,7 @@ def collect_coto(stamp, terms=None, per_page=100, pages=20):
     if not observations:
         detail = '; '.join(errors[:3]) or 'respuesta vacía'
         raise ValueError('Coto: sin precios válidos ('+detail.rstrip('; ')+"); se conserva la última lectura")
-    return list(products.values()), list(observations.values()), branch, [f'{t}: la consulta llegó al tope de páginas (posible recorte)' for t in capped]
+    return list(products.values()), list(observations.values()), branch, errors + [f'{t}: la consulta llegó al tope de páginas (posible recorte)' for t in capped]
 
 
 JUMBO_SEARCH = 'https://www.jumbo.com.ar/api/catalog_system/pub/products/search'
@@ -1403,8 +1420,30 @@ def reconcile_products(products, existing, warnings):
     return accepted
 
 
+def keep_current(snapshot, now):
+    """Una cotización por oferta, sin arrastrar precios vencidos ni productos huérfanos."""
+    active = []
+    for obs in snapshot['observations']:
+        if not observation_is_usable(obs):
+            continue
+        chain = obs['supermarket_id']
+        age = now - datetime.fromisoformat(obs['query_date'])
+        if not timedelta() <= age <= timedelta(hours=freshness_hours(chain)):
+            continue
+        if chain == 'coto' and obs['current_price'] < obs['regular_price']:
+            continue
+        if chain == 'yaguar' and obs.get('price_validation') != 'local_unit_price':
+            continue
+        active.append(obs)
+    valid_ids = {obs['product_id'] for obs in active}
+    snapshot['observations'] = active
+    snapshot['products'] = [p for p in snapshot['products'] if p['id'] in valid_ids]
+
+
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--current-only', action='store_true',
+                        help='Conservar solo las ofertas vigentes sin generar histórico')
     parser.add_argument('--csv',type=Path)
     parser.add_argument('--max-pages',type=int,default=3)
     parser.add_argument('--source', choices=['all','cooperativa_obrera','changomas','makro','vital','yaguar','la_anonima','coto','jumbo','carrefour'], default='all')
@@ -1456,15 +1495,24 @@ def main():
         obs['unit_label'] = labels.get(product.get('unit_measure'), '$ / u')
     merged = merge_observations(snapshot['observations'],incoming)
     snapshot.update(products=list(product_map.values()),observations=merged,branches=branches,last_attempt=stamp)
-    history = read_json(HISTORY,[])
-    keys = {(o['id'],o['query_date'],o['current_price']) for o in history}
-    for obs in incoming:
-        key = (obs['id'],obs['query_date'],obs['current_price'])
-        if key not in keys: history.append(obs); keys.add(key)
-    atomic_json(HISTORY,history)
+    if args.current_only:
+        keep_current(snapshot, datetime.now(timezone.utc))
+        history = []
+        merged = snapshot['observations']
+        if not incoming or not merged:
+            raise SystemExit('Sin precios nuevos válidos para publicar.')
+    else:
+        history = read_json(HISTORY,[])
+        keys = {(o['id'],o['query_date'],o['current_price']) for o in history}
+        for obs in incoming:
+            key = (obs['id'],obs['query_date'],obs['current_price'])
+            if key not in keys: history.append(obs); keys.add(key)
+        atomic_json(HISTORY,history)
     atomic_json(SNAPSHOT,snapshot)
     print(json.dumps({'products':len(snapshot['products']),'new_prices':len(incoming),'history':len(history),'sources':snapshot['sources']},ensure_ascii=False))
     code = report_sync_outcome(len(incoming), snapshot['sources'], stamp, merged)
-    if code: raise SystemExit(code)
+    if code:
+        # El flujo de solo vigentes puede publicar fuentes sanas ante fallos parciales.
+        raise SystemExit(2 if args.current_only else code)
 
 if __name__=='__main__': main()

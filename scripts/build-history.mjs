@@ -17,8 +17,10 @@ let historyRaw;
 if (existsSync(historyGz)) {
   const buf = await readFile(historyGz);
   historyRaw = gunzipSync(buf).toString('utf8');
-} else {
+} else if (existsSync(historyJson)) {
   historyRaw = await readFile(historyJson, 'utf8');
+} else {
+  historyRaw = '[]';
 }
 const historyRows = JSON.parse(historyRaw);
 await mkdir(new URL('../public/', import.meta.url), { recursive: true });

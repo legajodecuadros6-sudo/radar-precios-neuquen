@@ -173,3 +173,18 @@ class NetworkRetryAndValidationTests(unittest.TestCase):
             self.assertEqual(mock_url.call_count, 3)
             self.assertEqual(mock_sleep.call_count, 2)
 
+
+
+class CurrentPricesTests(unittest.TestCase):
+    def test_only_current_quotes_and_referenced_products_are_kept(self):
+        now = datetime.now(timezone.utc)
+        old = (now - sync.timedelta(days=4)).isoformat()
+        price = dict(current_price=10, is_verified=True, branch_id='nqn',
+                     source_url='https://example.org/precio', query_date=old)
+        data = {'products': [{'id': 'a'}, {'id': 'b'}],
+                'observations': [dict(price, supermarket_id='makro', product_id='a'),
+                                 dict(price, supermarket_id='jumbo', product_id='b')]}
+        sync.keep_current(data, now)
+        self.assertEqual(data['products'], [{'id': 'a'}])
+        self.assertEqual(len(data['observations']), 1)
+        self.assertEqual(data['observations'][0]['query_date'], old)
