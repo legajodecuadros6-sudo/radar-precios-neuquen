@@ -155,7 +155,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <button
           onClick={() => onOpenDetail(product)}
           className="flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-cyan-700 py-2 px-2.5 rounded-xl hover:bg-slate-100 transition-colors"
-          title="Ver evolución histórica de precios en Neuquén"
+          title="Ver precios, sucursales y fechas de consulta"
         >
           <LineChart className="w-3.5 h-3.5 text-cyan-600" />
           <span>Ver detalle</span>

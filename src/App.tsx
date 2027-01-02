@@ -220,7 +220,7 @@ export const AppContent: React.FC = () => {
               <Database className="w-8 h-8 animate-spin" />
             </div>
             <h3 className="font-bold text-slate-800 text-lg">Cargando catálogo oficial de Neuquén...</h3>
-            <p className="text-sm text-slate-500 max-w-sm mx-auto mt-1">Sincronizando 7 cadenas comerciales y más de 10.000 precios verificados.</p>
+            <p className="text-sm text-slate-500 max-w-sm mx-auto mt-1">Cargando los precios vigentes de {Object.keys(ACTIVE_CHAIN_NAMES).length} cadenas.</p>
           </div>
         ) : filteredProducts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
@@ -276,7 +276,7 @@ export const AppContent: React.FC = () => {
           </div>
 
           <p className="leading-relaxed text-[11px] text-slate-500">
-            Se muestran precios con fuente y sucursal identificadas, consultados en las últimas 72 horas. Un comercio en el mapa no implica cobertura de precios. Las fuentes pendientes se indican arriba. El historial se construye con consultas reales; promociones, stock y condiciones se confirman en la tienda.
+            Mostramos precios consultados en las últimas 72 horas y listas de Makro de hasta 7 días. Algunos comercios del mapa aún no tienen precios. Confirmá las promociones, el stock y las condiciones en la tienda.
           </p>
         </div>
       </footer>

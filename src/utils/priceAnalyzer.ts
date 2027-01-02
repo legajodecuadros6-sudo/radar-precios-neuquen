@@ -59,7 +59,7 @@ export const analyzeProductPrices = (
 
   // A series mixing stores does not prove inflation or an artificial prior increase.
   const deal_flag: DealFlag = 'historial_insuficiente';
-  const deal_flag_label = historyPoints && historyPoints.length > 1 ? 'Precios registrados' : 'Historial en construcción';
+  const deal_flag_label = historyPoints && historyPoints.length > 1 ? 'Precios registrados' : 'Precio vigente';
   const deal_flag_badge = 'bg-blue-50 text-blue-700 border-blue-200';
 
   return {

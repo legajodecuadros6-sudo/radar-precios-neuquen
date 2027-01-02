@@ -153,11 +153,11 @@ export const BentoDealsGrid: React.FC<BentoDealsGridProps> = ({
                 <ShieldAlert className="w-4 h-4" />
               </div>
               <h4 className="font-extrabold text-amber-950 text-sm">
-                Historial con fuentes
+                Precios por sucursal
               </h4>
             </div>
             <p className="text-xs text-amber-900/90 leading-relaxed font-medium">
-              Guardamos las consultas sin inventar precios anteriores. El historial empieza con los datos registrados y crece con cada actualización.
+              Guardamos solo el último precio vigente por producto, sucursal y canal de venta. En el detalle podés consultar la fuente y la fecha.
             </p>
           </div>
 

@@ -160,7 +160,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  El historial muestra consultas registradas. No permite afirmar por sí solo que una promoción sea real o que haya existido una suba previa.
+                  El precio online puede diferir del de góndola. Revisá el canal de venta y la fecha de consulta.
                 </p>
               </div>
             </div>
@@ -237,11 +237,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </ResponsiveContainer>
               </div>
             </div>
-          ) : (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-400">
-              Se necesitan precios registrados en al menos dos fechas para mostrar la evolución de este producto.
-            </div>
-          )}
+          ) : null}
 
           {/* Supermarket Breakdown Table with Sources */}
           <div>
